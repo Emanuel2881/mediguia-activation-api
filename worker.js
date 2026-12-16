@@ -117,14 +117,20 @@ async function fsGet(env, collection, id, transaction) {
   }
   return fsRequest(env, url);
 }
-async function auditWrite(env, actor, action, details = {}) {
+function auditWriteOperation(env, actor, action, details = {}, createdAt = new Date().toISOString()) {
   const id = crypto.randomUUID();
-  const name = docPath(env, "auditLogs", id);
-  const fields = fsFields({ actorUid: actor.uid, actorEmail: actor.email || "", action, details, createdAt: { __timestamp: new Date().toISOString() } });
-  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name, fields }, currentDocument: { exists: false } }] }) });
+  return {
+    update: {
+      name: docName(env, "auditLogs", id),
+      fields: fsFields({ actorUid: actor.uid, actorEmail: actor.email || "", action, details, createdAt: { __timestamp: createdAt } })
+    },
+    currentDocument: { exists: false }
+  };
 }
 function requireJson(request) {
-  if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Se requiere contenido JSON.");
+  if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
+    const error = new Error("Se requiere contenido JSON."); error.status = 415; throw error;
+  }
 }
 function makeCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
@@ -150,7 +156,9 @@ async function authenticate(request, env, adminOnly = false) {
 }
 async function createCode(request, env, actor) {
   requireJson(request);
-  const body = await request.json();
+  let body;
+  try { body = await request.json(); }
+  catch { const error = new Error("El cuerpo JSON no es válido."); error.status = 400; throw error; }
   const plan = String(body.plan || "").toUpperCase();
   const days = Number(body.durationDays);
   if (!["PREMIUM", "VIP"].includes(plan)) return json({ error: "El plan debe ser PREMIUM o VIP." }, 400);
@@ -161,8 +169,11 @@ async function createCode(request, env, actor) {
   const id = await hashCode(code);
   const now = new Date().toISOString();
   const data = { plan, durationDays: plan === "VIP" ? null : days, status: "AVAILABLE", createdByUid: actor.uid, createdByEmail: actor.email, createdAt: { __timestamp: now }, redeemUntil: expiresAt ? { __timestamp: expiresAt.toISOString() } : null };
-  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name: docPath(env, "activationCodes", id), fields: fsFields(data) }, currentDocument: { exists: false } }] }) });
-  await auditWrite(env, actor, "ACTIVATION_CODE_CREATED", { plan, durationDays: data.durationDays });
+  const writes = [
+    { update: { name: docName(env, "activationCodes", id), fields: fsFields(data) }, currentDocument: { exists: false } },
+    auditWriteOperation(env, actor, "ACTIVATION_CODE_CREATED", { plan, durationDays: data.durationDays }, now)
+  ];
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
   return json({ code, plan, durationDays: data.durationDays, redeemUntil: expiresAt?.toISOString() || null, message: "Guarda este código: no volverá a mostrarse completo." }, 201);
 }
 async function listCodes(env) {
@@ -180,9 +191,11 @@ async function revokeCode(request, env, actor) {
   const data = fromFsFields(doc.fields);
   if (data.status !== "AVAILABLE") return json({ error: "Solo se pueden revocar códigos disponibles." }, 409);
   const now = new Date().toISOString();
-  const name = docPath(env, "activationCodes", id);
-  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name, fields: fsFields({ status: "REVOKED", revokedAt: { __timestamp: now }, revokedByUid: actor.uid }) }, updateMask: { fieldPaths: ["status", "revokedAt", "revokedByUid"] }, currentDocument: { updateTime: doc.updateTime } }] }) });
-  await auditWrite(env, actor, "ACTIVATION_CODE_REVOKED", { codeId: id });
+  const name = docName(env, "activationCodes", id);
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [
+    { update: { name: docName(env, "activationCodes", id), fields: fsFields({ status: "REVOKED", revokedAt: { __timestamp: now }, revokedByUid: actor.uid }) }, updateMask: { fieldPaths: ["status", "revokedAt", "revokedByUid"] }, currentDocument: { updateTime: doc.updateTime } },
+    auditWriteOperation(env, actor, "ACTIVATION_CODE_REVOKED", { codeId: id }, now)
+  ] }) });
   return json({ ok: true });
 }
 async function redeemCode(request, env, student) {
@@ -204,10 +217,16 @@ async function redeemCode(request, env, student) {
     if (codeData.redeemUntil && new Date(codeData.redeemUntil) <= new Date()) throw new Error("El plazo para canjear este código terminó.");
     const membership = memberDoc ? fromFsFields(memberDoc.fields) : {};
     const now = new Date();
+    // Una membresía VIP activa es permanente y no puede degradarse con un código Premium.
+    if (membership.plan === "VIP" && membership.status === "ACTIVE" && codeData.plan === "PREMIUM") {
+      throw new Error("Tu membresía VIP ya es permanente; este código Premium no puede reemplazarla.");
+    }
     let expiresAt = null;
     if (codeData.plan === "PREMIUM") {
-      const previous = membership.plan === "PREMIUM" && membership.expiresAt ? new Date(membership.expiresAt) : null;
-      const baseDate = previous && previous > now ? previous : now;
+      const previous = membership.plan === "PREMIUM" && membership.status === "ACTIVE" && membership.expiresAt
+        ? new Date(membership.expiresAt)
+        : null;
+      const baseDate = previous && Number.isFinite(previous.getTime()) && previous > now ? previous : now;
       expiresAt = new Date(baseDate.getTime() + Number(codeData.durationDays) * 86400000).toISOString();
     }
     const newMembership = { ...membership, plan: codeData.plan, status: "ACTIVE", activatedAt: { __timestamp: now.toISOString() }, updatedAt: { __timestamp: now.toISOString() }, source: "ACTIVATION_CODE" };
@@ -252,7 +271,7 @@ export default {
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
-      const status = error.status || (error.message?.includes("Inicia sesión") ? 401 : 400);
+      const status = error.status || (error.message?.includes("Inicia sesión") || error.message?.includes("Sesión de Firebase") || error.message?.includes("Token inválido") || error.message?.includes("Firma") ? 401 : 500);
       const failure = json({ error: error.message || "Error interno." }, status);
       const headers = new Headers(failure.headers);
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
