@@ -1,0 +1,259 @@
+const FIREBASE_ISSUER = "https://securetoken.google.com/";
+const GOOGLE_TOKEN_URL = "https://oauth2.googleapis.com/token";
+const FIREBASE_CERTS_URL = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+const encoder = new TextEncoder();
+
+function json(data, status = 200) {
+  return new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
+}
+function b64urlBytes(bytes) {
+  let binary = "";
+  for (const b of bytes) binary += String.fromCharCode(b);
+  return btoa(binary).replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+function b64urlText(value) { return b64urlBytes(encoder.encode(value)); }
+function decodeB64url(value) {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(normalized + "=".repeat((4 - normalized.length % 4) % 4));
+  return Uint8Array.from(binary, c => c.charCodeAt(0));
+}
+function decodeJwt(token) {
+  const parts = token.split(".");
+  if (parts.length !== 3) throw new Error("Token inválido.");
+  return { header: JSON.parse(new TextDecoder().decode(decodeB64url(parts[0]))), payload: JSON.parse(new TextDecoder().decode(decodeB64url(parts[1]))), signature: decodeB64url(parts[2]), signed: encoder.encode(parts[0] + "." + parts[1]) };
+}
+async function verifyFirebaseToken(token, projectId) {
+  const parsed = decodeJwt(token);
+  if (parsed.header.alg !== "RS256" || !parsed.header.kid) throw new Error("Firma no admitida.");
+  const response = await fetch(FIREBASE_CERTS_URL, { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (!response.ok) throw new Error("No se pudieron verificar las credenciales.");
+  const keys = await response.json();
+  const jwk = keys.keys.find(key => key.kid === parsed.header.kid);
+  if (!jwk) throw new Error("Firma desconocida.");
+  const publicKey = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+  const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", publicKey, parsed.signature, parsed.signed);
+  const p = parsed.payload;
+  const now = Math.floor(Date.now() / 1000);
+  if (!valid || p.aud !== projectId || p.iss !== FIREBASE_ISSUER + projectId || !p.sub || p.sub.length > 128 || !p.exp || p.exp <= now || !p.iat || p.iat > now + 60 || !p.auth_time) throw new Error("Sesión de Firebase no válida.");
+  return p;
+}
+function toFsValue(value) {
+  if (value === null) return { nullValue: null };
+  if (typeof value === "string") return { stringValue: value };
+  if (typeof value === "boolean") return { booleanValue: value };
+  if (typeof value === "number") return Number.isInteger(value) ? { integerValue: String(value) } : { doubleValue: value };
+  if (Array.isArray(value)) return { arrayValue: { values: value.map(toFsValue) } };
+  if (value && typeof value === "object" && value.__timestamp) return { timestampValue: value.__timestamp };
+  const fields = {};
+  for (const [k, v] of Object.entries(value)) fields[k] = toFsValue(v);
+  return { mapValue: { fields } };
+}
+function fromFsValue(v) {
+  if (!v) return null;
+  if ("stringValue" in v) return v.stringValue;
+  if ("integerValue" in v) return Number(v.integerValue);
+  if ("doubleValue" in v) return v.doubleValue;
+  if ("booleanValue" in v) return v.booleanValue;
+  if ("timestampValue" in v) return v.timestampValue;
+  if ("nullValue" in v) return null;
+  if ("mapValue" in v) return fromFsFields(v.mapValue.fields || {});
+  if ("arrayValue" in v) return (v.arrayValue.values || []).map(fromFsValue);
+  return null;
+}
+function fromFsFields(fields = {}) {
+  const result = {};
+  for (const [k, v] of Object.entries(fields)) result[k] = fromFsValue(v);
+  return result;
+}
+function fsFields(data) {
+  const fields = {};
+  for (const [k, v] of Object.entries(data)) fields[k] = toFsValue(v);
+  return fields;
+}
+function docPath(env, collection, id) {
+  return `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collection}/${encodeURIComponent(id)}`;
+}
+async function accessToken(env) {
+  const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
+  if (!account.client_email || !account.private_key) throw new Error("Falta configurar la cuenta de servicio.");
+  const now = Math.floor(Date.now() / 1000);
+  const header = b64urlText(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+  const claim = b64urlText(JSON.stringify({ iss: account.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: GOOGLE_TOKEN_URL, iat: now, exp: now + 3600 }));
+  const unsigned = header + "." + claim;
+  const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
+  const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
+  const signature = await crypto.subtle.sign("RSASSA-PKCS1-v1_5", key, encoder.encode(unsigned));
+  const assertion = unsigned + "." + b64urlBytes(new Uint8Array(signature));
+  const form = new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion });
+  const response = await fetch(GOOGLE_TOKEN_URL, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: form });
+  if (!response.ok) throw new Error("No se pudo autenticar el servicio de Firestore.");
+  return (await response.json()).access_token;
+}
+async function fsRequest(env, path, options = {}) {
+  const token = await accessToken(env);
+  const response = await fetch(path, { ...options, headers: { authorization: "Bearer " + token, "content-type": "application/json", ...(options.headers || {}) } });
+  const raw = await response.text();
+  let body = {};
+  if (raw) {
+    try { body = JSON.parse(raw); }
+    catch { body = raw.split("\\n").filter(line => line.trim()).map(line => JSON.parse(line)); }
+  }
+  if (!response.ok) {
+    const error = new Error(body.error?.message || "Error de Firestore.");
+    error.status = response.status;
+    throw error;
+  }
+  return body;
+}
+async function fsGet(env, collection, id, transaction) {
+  const url = docPath(env, collection, id);
+  if (transaction) {
+    const result = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:batchGet`, { method: "POST", body: JSON.stringify({ documents: [url], transaction }) });
+    return Array.isArray(result) ? result[0] : result;
+  }
+  return fsRequest(env, url);
+}
+async function auditWrite(env, actor, action, details = {}) {
+  const id = crypto.randomUUID();
+  const name = docPath(env, "auditLogs", id);
+  const fields = fsFields({ actorUid: actor.uid, actorEmail: actor.email || "", action, details, createdAt: { __timestamp: new Date().toISOString() } });
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name, fields }, currentDocument: { exists: false } }] }) });
+}
+function requireJson(request) {
+  if (!request.headers.get("content-type")?.includes("application/json")) throw new Error("Se requiere contenido JSON.");
+}
+function makeCode() {
+  const bytes = crypto.getRandomValues(new Uint8Array(9));
+  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  let raw = "";
+  for (const b of bytes) raw += alphabet[b % alphabet.length];
+  return "MG-" + raw.slice(0, 4) + "-" + raw.slice(4, 8) + "-" + raw.slice(8);
+}
+async function hashCode(code) {
+  const bytes = await crypto.subtle.digest("SHA-256", encoder.encode(code.trim().toUpperCase()));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+}
+function cleanCode(code) { return String(code || "").trim().toUpperCase().replace(/\s+/g, ""); }
+async function authenticate(request, env, adminOnly = false) {
+  const header = request.headers.get("authorization") || "";
+  if (!header.startsWith("Bearer ")) throw new Error("Inicia sesión para continuar.");
+  const claims = await verifyFirebaseToken(header.slice(7), env.FIREBASE_PROJECT_ID);
+  const actor = { uid: claims.sub, email: claims.email || "", role: claims.role || "" };
+  if (adminOnly && !["OWNER", "CO-OWNER"].includes(actor.role)) {
+    const e = new Error("No tienes permisos para esta acción."); e.status = 403; throw e;
+  }
+  return actor;
+}
+async function createCode(request, env, actor) {
+  requireJson(request);
+  const body = await request.json();
+  const plan = String(body.plan || "").toUpperCase();
+  const days = Number(body.durationDays);
+  if (!["PREMIUM", "VIP"].includes(plan)) return json({ error: "El plan debe ser PREMIUM o VIP." }, 400);
+  if (plan === "PREMIUM" && (!Number.isInteger(days) || days < 1 || days > 3650)) return json({ error: "La duración Premium debe estar entre 1 y 3650 días." }, 400);
+  const expiresAt = body.redeemUntil ? new Date(body.redeemUntil) : null;
+  if (body.redeemUntil && (!Number.isFinite(expiresAt.getTime()) || expiresAt <= new Date())) return json({ error: "La fecha límite de canje no es válida." }, 400);
+  const code = makeCode();
+  const id = await hashCode(code);
+  const now = new Date().toISOString();
+  const data = { plan, durationDays: plan === "VIP" ? null : days, status: "AVAILABLE", createdByUid: actor.uid, createdByEmail: actor.email, createdAt: { __timestamp: now }, redeemUntil: expiresAt ? { __timestamp: expiresAt.toISOString() } : null };
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name: docPath(env, "activationCodes", id), fields: fsFields(data) }, currentDocument: { exists: false } }] }) });
+  await auditWrite(env, actor, "ACTIVATION_CODE_CREATED", { plan, durationDays: data.durationDays });
+  return json({ code, plan, durationDays: data.durationDays, redeemUntil: expiresAt?.toISOString() || null, message: "Guarda este código: no volverá a mostrarse completo." }, 201);
+}
+async function listCodes(env) {
+  const query = { structuredQuery: { from: [{ collectionId: "activationCodes" }], orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }], limit: 100 } };
+  const rows = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`, { method: "POST", body: JSON.stringify(query) });
+  const items = (rows || []).filter(x => x.document).map(x => ({ id: x.document.name.split("/").pop(), ...fromFsFields(x.document.fields) }));
+  return json({ codes: items });
+}
+async function revokeCode(request, env, actor) {
+  requireJson(request);
+  const body = await request.json();
+  const id = String(body.id || "");
+  if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: "Código no válido." }, 400);
+  const doc = await fsGet(env, "activationCodes", id);
+  const data = fromFsFields(doc.fields);
+  if (data.status !== "AVAILABLE") return json({ error: "Solo se pueden revocar códigos disponibles." }, 409);
+  const now = new Date().toISOString();
+  const name = docPath(env, "activationCodes", id);
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [{ update: { name, fields: fsFields({ status: "REVOKED", revokedAt: { __timestamp: now }, revokedByUid: actor.uid }) }, updateMask: { fieldPaths: ["status", "revokedAt", "revokedByUid"] }, currentDocument: { updateTime: doc.updateTime } }] }) });
+  await auditWrite(env, actor, "ACTIVATION_CODE_REVOKED", { codeId: id });
+  return json({ ok: true });
+}
+async function redeemCode(request, env, student) {
+  requireJson(request);
+  const body = await request.json();
+  const code = cleanCode(body.code);
+  if (!/^MG-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]$/.test(code)) return json({ error: "Revisa el formato del código." }, 400);
+  const id = await hashCode(code);
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+  const tx = await fsRequest(env, base + ":beginTransaction", { method: "POST", body: JSON.stringify({ options: { readWrite: {} } }) });
+  const transaction = tx.transaction;
+  try {
+    const batch = await fsRequest(env, base + ":batchGet", { method: "POST", body: JSON.stringify({ documents: [docPath(env, "activationCodes", id), docPath(env, "memberships", student.uid)], transaction }) });
+    const codeDoc = batch.find(x => x.found?.name?.endsWith("/activationCodes/" + id))?.found;
+    const memberDoc = batch.find(x => x.found?.name?.endsWith("/memberships/" + student.uid))?.found;
+    if (!codeDoc) throw new Error("El código no existe.");
+    const codeData = fromFsFields(codeDoc.fields);
+    if (codeData.status !== "AVAILABLE") throw new Error("Este código ya fue utilizado o revocado.");
+    if (codeData.redeemUntil && new Date(codeData.redeemUntil) <= new Date()) throw new Error("El plazo para canjear este código terminó.");
+    const membership = memberDoc ? fromFsFields(memberDoc.fields) : {};
+    const now = new Date();
+    let expiresAt = null;
+    if (codeData.plan === "PREMIUM") {
+      const previous = membership.plan === "PREMIUM" && membership.expiresAt ? new Date(membership.expiresAt) : null;
+      const baseDate = previous && previous > now ? previous : now;
+      expiresAt = new Date(baseDate.getTime() + Number(codeData.durationDays) * 86400000).toISOString();
+    }
+    const newMembership = { ...membership, plan: codeData.plan, status: "ACTIVE", activatedAt: { __timestamp: now.toISOString() }, updatedAt: { __timestamp: now.toISOString() }, source: "ACTIVATION_CODE" };
+    if (codeData.plan === "VIP") newMembership.expiresAt = null;
+    else newMembership.expiresAt = { __timestamp: expiresAt };
+    const codeUpdate = { ...codeData, status: "REDEEMED", redeemedByUid: student.uid, redeemedByEmail: student.email || "", redeemedAt: { __timestamp: now.toISOString() } };
+    const writes = [
+      { update: { name: codeDoc.name, fields: fsFields(codeUpdate) }, updateMask: { fieldPaths: Object.keys(codeUpdate) }, currentDocument: { updateTime: codeDoc.updateTime } },
+      memberDoc
+        ? { update: { name: memberDoc.name, fields: fsFields(newMembership) }, updateMask: { fieldPaths: Object.keys(newMembership) }, currentDocument: { updateTime: memberDoc.updateTime } }
+        : { update: { name: docPath(env, "memberships", student.uid), fields: fsFields(newMembership) }, currentDocument: { exists: false } }
+    ];
+    const auditId = crypto.randomUUID();
+    writes.push({ update: { name: docPath(env, "auditLogs", auditId), fields: fsFields({ actorUid: student.uid, actorEmail: student.email || "", action: "ACTIVATION_CODE_REDEEMED", details: { codeId: id, plan: codeData.plan }, createdAt: { __timestamp: now.toISOString() } }) }, currentDocument: { exists: false } });
+    await fsRequest(env, base + ":commit", { method: "POST", body: JSON.stringify({ writes, transaction }) });
+    return json({ ok: true, plan: codeData.plan, expiresAt, message: codeData.plan === "VIP" ? "Acceso VIP activado permanentemente." : "Membresía Premium activada." });
+  } catch (error) {
+    await fsRequest(env, base + ":rollback", { method: "POST", body: JSON.stringify({ transaction }) }).catch(() => {});
+    throw error;
+  }
+}
+function corsHeaders(request, env) {
+  const origin = request.headers.get("origin") || "";
+  const allowed = [env.SITE_ORIGIN, env.ADMIN_ORIGIN].filter(Boolean);
+  if (allowed.includes(origin)) return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "Authorization,Content-Type", "vary": "Origin" };
+  return {};
+}
+export default {
+  async fetch(request, env) {
+    const cors = corsHeaders(request, env);
+    if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+    const url = new URL(request.url);
+    try {
+      let response;
+      if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
+      else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
+      else if (url.pathname === "/admin/codes" && request.method === "GET") { await authenticate(request, env, true); response = await listCodes(env); }
+      else if (url.pathname === "/admin/codes/revoke" && request.method === "POST") response = await revokeCode(request, env, await authenticate(request, env, true));
+      else if (url.pathname === "/redeem" && request.method === "POST") response = await redeemCode(request, env, await authenticate(request, env, false));
+      else response = json({ error: "Ruta no encontrada." }, 404);
+      const headers = new Headers(response.headers);
+      for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+      return new Response(response.body, { status: response.status, headers });
+    } catch (error) {
+      const status = error.status || (error.message?.includes("Inicia sesión") ? 401 : 400);
+      const failure = json({ error: error.message || "Error interno." }, status);
+      const headers = new Headers(failure.headers);
+      for (const [k, v] of Object.entries(cors)) headers.set(k, v);
+      return new Response(failure.body, { status: failure.status, headers });
+    }
+  }
+};

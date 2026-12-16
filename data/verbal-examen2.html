@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Examen Verbal 2 - Nivel 3</title>
+
+<style>
+
+*{
+box-sizing:border-box;
+margin:0;
+padding:0;
+}
+
+body{
+font-family:Arial, Helvetica, sans-serif;
+background:linear-gradient(135deg,#fff1f2,#ffe4e6,#fecdd3);
+color:#7f1d1d;
+min-height:100vh;
+padding:30px 15px;
+}
+
+.container{
+max-width:950px;
+margin:auto;
+background:rgba(255,255,255,0.95);
+padding:25px;
+border-radius:24px;
+box-shadow:0 12px 35px rgba(0,0,0,0.08);
+}
+
+.header{
+text-align:center;
+margin-bottom:20px;
+}
+
+.header h1{
+font-size:clamp(1.9rem,4vw,2.7rem);
+margin-bottom:10px;
+color:#9f1239;
+}
+
+.header p{
+color:#881337;
+opacity:0.9;
+line-height:1.5;
+}
+
+.top-link{
+display:inline-block;
+margin-top:12px;
+color:#be123c;
+text-decoration:none;
+font-weight:bold;
+}
+
+.top-link:hover{
+text-decoration:underline;
+}
+
+.stats-bar{
+display:flex;
+flex-wrap:wrap;
+gap:12px;
+justify-content:center;
+align-items:center;
+margin-bottom:20px;
+}
+
+.stat-box{
+background:#fff;
+border:1px solid #fecdd3;
+border-radius:14px;
+padding:12px 18px;
+min-width:150px;
+text-align:center;
+box-shadow:0 4px 12px rgba(0,0,0,0.05);
+}
+
+.stat-label{
+display:block;
+font-size:0.9rem;
+color:#be123c;
+margin-bottom:4px;
+font-weight:bold;
+}
+
+.stat-value{
+display:block;
+font-size:1.15rem;
+color:#7f1d1d;
+font-weight:bold;
+}
+
+.question{
+display:none;
+background:#fff7f8;
+border:1px solid #fecdd3;
+border-radius:20px;
+padding:20px;
+margin-bottom:18px;
+}
+
+.question.active{
+display:block;
+}
+
+.question h3{
+font-size:1.08rem;
+line-height:1.6;
+color:#9f1239;
+margin-bottom:14px;
+}
+
+.mini{
+color:#9f1239;
+margin-bottom:12px;
+line-height:1.5;
+}
+
+.option{
+display:block;
+background:#ffe4e6;
+padding:12px 14px;
+margin:10px 0;
+border-radius:12px;
+cursor:pointer;
+border:1px solid transparent;
+transition:0.2s ease;
+color:#881337;
+}
+
+.option:hover{
+background:#fecdd3;
+border-color:#fb7185;
+}
+
+.option.selected{
+background:#f43f5e;
+color:white;
+border-color:#e11d48;
+}
+
+.option.correct-answer{
+background:#dcfce7 !important;
+color:#166534 !important;
+border-color:#86efac !important;
+}
+
+.option.wrong-answer{
+background:#fee2e2 !important;
+color:#991b1b !important;
+border-color:#fca5a5 !important;
+}
+
+.navigation{
+display:flex;
+flex-wrap:wrap;
+gap:12px;
+justify-content:center;
+margin-top:18px;
+}
+
+button{
+border:none;
+border-radius:14px;
+padding:12px 20px;
+font-size:1rem;
+font-weight:bold;
+cursor:pointer;
+transition:0.2s ease;
+}
+
+button:hover{
+transform:translateY(-1px);
+}
+
+.prev{
+background:#fda4af;
+color:#881337;
+}
+
+.prev:hover{
+background:#fb7185;
+color:white;
+}
+
+.next{
+background:#fb7185;
+color:white;
+}
+
+.next:hover{
+background:#f43f5e;
+}
+
+.finish{
+background:#dc2626;
+color:white;
+}
+
+.finish:hover{
+background:#b91c1c;
+}
+
+.actions{
+display:flex;
+flex-wrap:wrap;
+gap:12px;
+justify-content:center;
+margin-top:25px;
+}
+
+.btn-primary{
+background:#e11d48;
+color:white;
+}
+
+.btn-primary:hover{
+background:#be123c;
+}
+
+.btn-secondary{
+background:#fecdd3;
+color:#9f1239;
+}
+
+.btn-secondary:hover{
+background:#fda4af;
+}
+
+.result{
+margin-top:25px;
+padding:20px;
+border-radius:18px;
+background:#fff7f8;
+border:1px solid #fecdd3;
+display:none;
+}
+
+.result h2{
+margin-bottom:10px;
+color:#9f1239;
+}
+
+.review{
+margin-top:18px;
+text-align:left;
+color:#1f2937;
+}
+
+.review-summary{
+display:grid;
+grid-template-columns:repeat(auto-fit,minmax(180px,1fr));
+gap:12px;
+margin:18px 0 14px;
+}
+
+.summary-box{
+background:#ffffff;
+border:1px solid #fecdd3;
+border-radius:14px;
+padding:14px;
+text-align:center;
+box-shadow:0 4px 12px rgba(0,0,0,0.05);
+}
+
+.summary-box h4{
+margin-bottom:6px;
+font-size:0.95rem;
+color:#be123c;
+}
+
+.summary-box p{
+font-size:1.2rem;
+font-weight:bold;
+color:#7f1d1d;
+}
+
+.review-item{
+background:#ffffff;
+border-radius:14px;
+padding:14px;
+margin-bottom:12px;
+border-left:6px solid #cbd5e1;
+box-shadow:0 4px 14px rgba(0,0,0,0.05);
+}
+
+.review-item.correcta{
+border-left-color:#22c55e;
+background:#f0fdf4;
+}
+
+.review-item.incorrecta{
+border-left-color:#ef4444;
+background:#fef2f2;
+}
+
+.review-item.sin-responder{
+border-left-color:#f59e0b;
+background:#fffbeb;
+}
+
+.review-item h4{
+margin-bottom:8px;
+font-size:1rem;
+}
+
+.explicacion{
+margin-top:8px;
+padding:10px 12px;
+background:#f8fafc;
+border-radius:10px;
+color:#334155;
+line-height:1.5;
+font-size:0.95rem;
+}
+
+/* PANEL RANKING */
+
+.ranking-panel{
+position:fixed;
+left:0;
+top:0;
+width:320px;
+height:100vh;
+background:white;
+color:#111827;
+box-shadow:4px 0 20px rgba(0,0,0,0.12);
+padding:20px;
+overflow-y:auto;
+z-index:999;
+transition:transform 0.3s ease;
+}
+
+.ranking-panel.hidden{
+transform:translateX(-100%);
+}
+
+.toggle-ranking{
+display:inline-block;
+margin-bottom:15px;
+background:#e11d48;
+color:white;
+border:none;
+padding:10px 15px;
+border-radius:12px;
+cursor:pointer;
+font-weight:bold;
+}
+
+.ranking-content{
+margin-top:20px;
+}
+
+.badge-nivel{
+display:inline-block;
+background:#9f1239;
+color:white;
+font-size:0.8rem;
+padding:3px 8px;
+border-radius:6px;
+margin-bottom:10px;
+font-weight:bold;
+}
+
+@media(max-width:768px){
+
+.ranking-panel{
+width:260px;
+}
+
+.container{
+padding:18px;
+}
+
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+
+<h1>📖 Examen Verbal 2</h1>
+
+<p>
+Versión digital interactiva - Dificultad: Nivel 3
+</p>
+
+<a class="top-link" href="../verbal.html">
+← Volver a Verbal
+</a>
+
+</div>
+
+<div class="stats-bar">
+
+<div class="stat-box">
+<span class="stat-label">
+Pregunta actual
+</span>
+
+<span class="stat-value">
+<span id="qNum">1</span> / 15
+</span>
+</div>
+
+<div class="stat-box">
+<span class="stat-label">
+Progreso
+</span>
+
+<span class="stat-value" id="progress">
+0 / 15
+</span>
+</div>
+
+</div>
+
+<div id="quiz"></div>
+
+<div class="actions">
+
+<button type="button"
+class="btn-primary"
+onclick="finishQuiz()">
+Calificar examen
+</button>
+
+<button type="button"
+class="btn-secondary"
+onclick="reiniciarExamen()">
+Reiniciar
+</button>
+
+</div>
+
+<div class="result" id="resultado">
+
+<h2>
+Resultado Final
+</h2>
+
+<p id="puntajeTexto"></p>
+
+<div class="review" id="revision"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const questions = [
+
+{
+q:"La _________ sobresalía ________",
+o:["Jarra – del vaso","Bebida – del agua","Arena – del recipiente","Cazuela – de la sopa"],
+a:3,
+exp:"La relación correcta es de objeto contenedor y el elemento del cual sobresale."
+},
+
+{
+q:"A menudo es conveniente ser ___________ con lo que se __________ delante de los demás.",
+o:["Sincero – hace","Modesto – opina","Conforme – pacta","Cauteloso – dice"],
+a:3,
+exp:"La expresión lógica es 'ser cauteloso con lo que se dice'."
+},
+
+{
+q:"Su postura era _________, no tenía una opinión ___________ acerca de las ideas propuestas por su equipo.",
+o:["Positiva – adecuada","Neutral – definida","Ambigua – incierta","Subjetiva – personal"],
+a:1,
+exp:"Si era neutral, entonces no tenía una opinión definida."
+},
+
+{
+q:"RESPETO",
+mini:"Selecciona la palabra contraria.",
+o:["Deferencia","Displicencia","Desprecio","Estima"],
+a:2,
+exp:"Desprecio es el antónimo de respeto."
+},
+
+{
+q:"SOSIEGO",
+mini:"Selecciona la palabra contraria.",
+o:["Intranquilidad","Salazón","Escarnio","Ocurrencia"],
+a:0,
+exp:"Sosiego significa calma o tranquilidad."
+},
+
+{
+q:"SUEÑO",
+mini:"Selecciona la palabra contraria.",
+o:["Sopor","Modorra","Letargo","Vigilia"],
+a:3,
+exp:"Vigilia es lo opuesto a sueño."
+},
+
+{
+q:"__________ es a DEMOCRACIA como REY es a ___________",
+o:["Demócrata – reina","Oligarquía – dictadura","Pueblo – monarquía","Voto – presidente"],
+a:2,
+exp:"Pueblo se relaciona con democracia así como rey con monarquía."
+},
+
+{
+q:"__________ es a ABETO como SANGRE es a ____________",
+o:["Savia – hombre","Clorofila – arteria","Verde – rojo","Hoja – célula"],
+a:0,
+exp:"La savia circula en el abeto como la sangre en el hombre (o ser vivo)."
+},
+
+{
+q:"¿Cuál de estas palabras no pertenece al mismo grupo?",
+o:["Arpa","Trompeta","Saxofón","Flauta"],
+a:0,
+exp:"Arpa es de cuerda; las demás son instrumentos de viento."
+},
+
+{
+q:"¿Cuál de estas palabras no pertenece al mismo grupo?",
+o:["Soluble","Rollizo","Fornido","Enjuto"],
+a:0,
+exp:"Soluble refiere a propiedades físicas de sustancias; las demás describen la complexión física de personas."
+},
+
+{
+q:"EBRIO",
+mini:"Selecciona la palabra contraria.",
+o:["Embriagado","Sobrio","Alegre","Confuso"],
+a:1,
+exp:"Sobrio es lo opuesto de ebrio."
+},
+
+{
+q:"Era un _________ que por su peligrosidad ____________ la intervención policial.",
+o:["Caso – controlaba","Dilema – erigía","Asunto – demandaba","Hecho – completaría"],
+a:2,
+exp:"Un asunto puede demandar la intervención de las autoridades."
+},
+
+{
+q:"La _________ de la tragedia fue de ridículas dimensiones en comparación con su _________.",
+o:["Trama – predecesor","Consecuencia – final","Película – largometraje","Causa – efecto"],
+a:3,
+exp:"Causa y efecto forman una relación lógica de proporcionalidad."
+},
+
+{
+q:"El joven ________ a la cita antes de tiempo y tuvo que ________ la llegada de sus amigos.",
+o:["Llegaba – demorar","Acudió – aguardar","Asiste – esperar","Venía – atender"],
+a:1,
+exp:"Acudió y aguardar encajan sintáctica y semánticamente."
+},
+
+{
+q:"PARQUEDAD",
+mini:"Selecciona la palabra contraria.",
+o:["Templanza","Educación","Humedad","Derroche"],
+a:3,
+exp:"Derroche o abundancia es lo contrario de parquedad (moderación/escasez)."
+}
+
+];
+
+let current = 0;
+let answers = new Array(questions.length).fill(null);
+let examenFinalizado = false;
+
+const quiz = document.getElementById("quiz");
+
+function actualizarProgreso(){
+const respondidas = answers.filter(a => a !== null).length;
+document.getElementById("progress").textContent = `${respondidas} / ${questions.length}`;
+document.getElementById("qNum").textContent = current + 1;
+}
+
+function render(){
+quiz.innerHTML = "";
+
+questions.forEach((q,i)=>{
+let div = document.createElement("div");
+div.className = "question" + (i===current ? " active" : "");
+
+let extra = q.mini ? `<p class="mini">${q.mini}</p>` : "";
+let opts = "";
+
+q.o.forEach((op,j)=>{
+let extraClass = "";
+if(answers[i] === j) extraClass += " selected";
+
+if(examenFinalizado){
+if(j === q.a) extraClass += " correct-answer";
+if(answers[i] === j && j !== q.a) extraClass += " wrong-answer";
+}
+
+opts += `
+<div class="option${extraClass}" onclick="selectOption(${i},${j})">
+${String.fromCharCode(65+j)}. ${op}
+</div>
+`;
+});
+
+div.innerHTML = `
+<h3>${q.q}</h3>
+${extra}
+${opts}
+<div class="navigation">
+<button class="prev" onclick="prevQuestion()" ${i===0 ? "disabled" : ""}>Anterior</button>
+${i===questions.length-1
+? `<button class="finish" onclick="finishQuiz()">Finalizar</button>`
+: `<button class="next" onclick="nextQuestion()">Siguiente</button>`
+}
+</div>
+`;
+
+quiz.appendChild(div);
+});
+
+actualizarProgreso();
+}
+
+function selectOption(i,j){
+if(examenFinalizado) return;
+answers[i] = j;
+render();
+}
+
+function nextQuestion(){
+if(current < questions.length-1){
+current++;
+render();
+window.scrollTo({ top:0, behavior:"smooth" });
+}
+}
+
+function prevQuestion(){
+if(current > 0){
+current--;
+render();
+}
+}
+
+function finishQuiz(){
+if(examenFinalizado) return;
+examenFinalizado = true;
+
+let total = questions.length;
+let correctas = 0;
+let incorrectas = 0;
+let sinResponder = 0;
+
+questions.forEach((q, i) => {
+const respuestaUsuario = answers[i];
+if(respuestaUsuario === q.a) correctas++;
+else if(respuestaUsuario === null) sinResponder++;
+else incorrectas++;
+});
+
+const porcentaje = Math.round((correctas/total)*100);
+
+// GENERACIÓN DE BOTS EN NIVEL 3 (Alta Dificultad: notas entre 75% y 100%)
+const bots = [];
+for(let i=1; i<=30; i++){
+    const notaBot = Math.floor(Math.random() * 26) + 75; // Rango 75 - 100
+    bots.push({
+        nombre: `Bot_${i}`,
+        nota: notaBot
+    });
+}
+
+const ranking = [
+...bots,
+{ nombre: "Tú", nota: porcentaje, usuario: true }
+];
+
+ranking.sort((a,b) => b.nota - a.nota);
+
+let debajo = ranking.filter(p => porcentaje > p.nota).length;
+let iguales = ranking.filter(p => porcentaje === p.nota).length;
+let percentil = Math.round((debajo + (0.5 * iguales)) / ranking.length * 100);
+
+if(percentil < 1) percentil = 1;
+if(percentil > 99) percentil = 99;
+
+let nivel = "Muy bajo";
+if(percentil >= 90) nivel = "Excelente";
+else if(percentil >= 75) nivel = "Muy bueno";
+else if(percentil >= 60) nivel = "Bueno";
+else if(percentil >= 40) nivel = "Promedio";
+else if(percentil >= 20) nivel = "Bajo";
+
+let revisionHTML = "";
+questions.forEach((q, i) => {
+const respuestaUsuario = answers[i];
+const numero = i + 1;
+
+if(respuestaUsuario === q.a){
+revisionHTML += `
+<div class="review-item correcta">
+<h4>Pregunta ${numero}: ✅ Correcta</h4>
+<p><strong>Tu respuesta:</strong> ${String.fromCharCode(65 + respuestaUsuario)}. ${q.o[respuestaUsuario]}</p>
+<div class="explicacion">${q.exp}</div>
+</div>
+`;
+} else if(respuestaUsuario === null){
+revisionHTML += `
+<div class="review-item sin-responder">
+<h4>Pregunta ${numero}: ⚠️ Sin responder</h4>
+<p><strong>Respuesta correcta:</strong> ${String.fromCharCode(65 + q.a)}. ${q.o[q.a]}</p>
+<div class="explicacion">${q.exp}</div>
+</div>
+`;
+} else {
+revisionHTML += `
+<div class="review-item incorrecta">
+<h4>Pregunta ${numero}: ❌ Incorrecta</h4>
+<p><strong>Tu respuesta:</strong> ${String.fromCharCode(65 + respuestaUsuario)}. ${q.o[respuestaUsuario]}</p>
+<p><strong>Correcta:</strong> ${String.fromCharCode(65 + q.a)}. ${q.o[q.a]}</p>
+<div class="explicacion">${q.exp}</div>
+</div>
+`;
+}
+});
+
+document.getElementById("puntajeTexto").innerHTML = `
+<button class="toggle-ranking" onclick="toggleRanking()">🏆 Ver Ranking</button>
+
+<div id="rankingPanel" class="ranking-panel hidden">
+<div class="ranking-content">
+<span class="badge-nivel">Nivel 3 (Dificultad Alta)</span>
+<h3 style="margin-bottom:15px;">🏆 Ranking General</h3>
+${ranking.map((p,i)=>`
+<div style="display:flex; justify-content:space-between; padding:10px; margin:6px 0; background:${p.usuario ? "#ffe4e6" : "white"}; border-radius:10px;">
+<span>#${i+1} - ${p.nombre}</span>
+<span>${p.nota}%</span>
+</div>
+`).join("")}
+</div>
+</div>
+
+<div style="background:white; padding:20px; border-radius:15px; margin-bottom:20px;">
+<h2>${correctas}/${total}</h2>
+<p style="font-size:26px; font-weight:bold; margin-top:10px; color:#e11d48;">${porcentaje}%</p>
+<div class="review-summary">
+<div class="summary-box"><h4>Correctas</h4><p>${correctas}</p></div>
+<div class="summary-box"><h4>Incorrectas</h4><p>${incorrectas}</p></div>
+<div class="summary-box"><h4>Sin responder</h4><p>${sinResponder}</p></div>
+<div class="summary-box"><h4>Percentil</h4><p>${percentil}%</p></div>
+<div class="summary-box"><h4>Nivel</h4><p>${nivel}</p></div>
+</div>
+</div>
+`;
+
+document.getElementById("revision").innerHTML = revisionHTML;
+document.getElementById("resultado").style.display = "block";
+document.getElementById("resultado").scrollIntoView({ behavior:"smooth" });
+
+render();
+
+if(window.enviarResultadoFinal){
+window.enviarResultadoFinal({ correctas, incorrectas, sinResponder, total, porcentaje });
+}
+}
+
+function toggleRanking(){
+const panel = document.getElementById("rankingPanel");
+if(panel){
+panel.classList.toggle("hidden");
+}
+}
+
+function reiniciarExamen(){
+current = 0;
+answers = new Array(questions.length).fill(null);
+examenFinalizado = false;
+document.getElementById("resultado").style.display = "none";
+document.getElementById("revision").innerHTML = "";
+document.getElementById("puntajeTexto").innerHTML = "";
+window.scrollTo({ top:0, behavior:"smooth" });
+render();
+}
+
+render();
+
+</script>
+
+<script type="module" src="../party/party-timer.js"></script>
+<script type="module" src="../party/party-resultados.js"></script>
+
+</body>
+</html>

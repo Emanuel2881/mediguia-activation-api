@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Química - Examen 4</title>
+ 
+<style>
+
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+body{
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(135deg,#ecfeff,#f0f9ff,#cffafe);
+  color:#0f172a;
+  min-height:100vh;
+  padding:30px 15px;
+}
+
+.container{
+  max-width:950px;
+  margin:auto;
+  background:rgba(255,255,255,0.95);
+  padding:25px;
+  border-radius:24px;
+  box-shadow:0 12px 35px rgba(0,0,0,0.08);
+}
+
+.header{
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.header h1{
+  font-size: clamp(1.9rem,4vw,2.7rem);
+  margin-bottom:10px;
+  color:#0f766e;
+}
+
+.header p{
+  color:#0f766e;
+  opacity:0.9;
+}
+
+.top-link{
+  display:inline-block;
+  margin-top:12px;
+  color:#0891b2;
+  text-decoration:none;
+  font-weight:bold;
+}
+
+.tools-buttons{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin:20px 0;
+}
+
+.tool-btn{
+  background:#0891b2;
+  color:white;
+  border:none;
+  border-radius:14px;
+  padding:12px 18px;
+  font-size:1rem;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.visual-box{
+  display:none;
+  background:#f8feff;
+  border:1px solid #bae6fd;
+  border-radius:18px;
+  padding:16px;
+  margin-bottom:20px;
+  text-align:center;
+}
+
+.visual-box img{
+  width:100%;
+  max-width:850px;
+  border-radius:14px;
+}
+
+.stats-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  justify-content:center;
+  margin-bottom:20px;
+}
+
+.stat-box{
+  background:#fff;
+  border:1px solid #bae6fd;
+  border-radius:14px;
+  padding:12px 18px;
+  min-width:150px;
+  text-align:center;
+}
+
+.stat-label{
+  display:block;
+  font-size:0.9rem;
+  color:#0891b2;
+  margin-bottom:4px;
+  font-weight:bold;
+}
+
+.stat-value{
+  display:block;
+  font-size:1.15rem;
+  color:#0f172a;
+  font-weight:bold;
+}
+
+.question{
+  display:none;
+  background:#f8feff;
+  border:1px solid #bae6fd;
+  border-radius:20px;
+  padding:20px;
+  margin-bottom:18px;
+}
+
+.question.active{
+  display:block;
+}
+
+.question h3{
+  font-size:1.08rem;
+  line-height:1.6;
+  color:#0f766e;
+  margin-bottom:14px;
+}
+
+.option{
+  display:block;
+  background:#ecfeff;
+  padding:12px 14px;
+  margin:10px 0;
+  border-radius:12px;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+.option:hover{
+  background:#cffafe;
+}
+
+.option.selected{
+  background:#06b6d4;
+  color:white;
+}
+
+.option.correct-answer{
+  background:#dcfce7 !important;
+  color:#166534 !important;
+}
+
+.option.wrong-answer{
+  background:#fee2e2 !important;
+  color:#991b1b !important;
+}
+
+.navigation{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-top:18px;
+}
+
+button{
+  border:none;
+  border-radius:14px;
+  padding:12px 20px;
+  font-size:1rem;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.prev{
+  background:#a5f3fc;
+  color:#0f766e;
+}
+
+.next{
+  background:#06b6d4;
+  color:white;
+}
+
+.finish{
+  background:#0891b2;
+  color:white;
+}
+
+.actions{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-top:25px;
+}
+
+.btn-primary{
+  background:#0891b2;
+  color:white;
+}
+
+.btn-secondary{
+  background:#cffafe;
+  color:#0f766e;
+}
+
+.result{
+  margin-top:25px;
+  padding:20px;
+  border-radius:18px;
+  background:#f0fdfa;
+  border:1px solid #bae6fd;
+  display:none;
+}
+
+.review-item{
+  background:white;
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:12px;
+}
+
+.review-item.correcta{
+  border-left:6px solid #22c55e;
+}
+
+.review-item.incorrecta{
+  border-left:6px solid #ef4444;
+}
+
+.review-item.sin-responder{
+  border-left:6px solid #f59e0b;
+}
+
+.explicacion{
+  margin-top:8px;
+  padding:10px;
+  background:#f8fafc;
+  border-radius:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+
+<h1>🧪 Química - Examen 4</h1>
+
+<p>
+Tabla periódica, configuración electrónica y reacciones químicas
+</p>
+
+<a class="top-link" href="../quimica.html">
+← Volver a química
+</a>
+
+</div>
+
+<div class="tools-buttons">
+
+<button onclick="toggleTabla()" class="tool-btn">
+🧪 Tabla periódica
+</button>
+
+<button onclick="toggleDiagrama()" class="tool-btn">
+⚛️ Diagrama
+</button>
+
+</div>
+
+<div class="visual-box" id="tablaBox">
+<img src="https://files.catbox.moe/g9tw9y.jpg">
+</div>
+
+<div class="visual-box" id="diagramaBox">
+<img src="https://files.catbox.moe/upqjuw.png">
+</div>
+
+<div class="stats-bar">
+
+<div class="stat-box">
+<span class="stat-label">Pregunta actual</span>
+
+<span class="stat-value">
+<span id="qNum">1</span> / 30
+</span>
+</div>
+
+<div class="stat-box">
+<span class="stat-label">Progreso</span>
+
+<span class="stat-value" id="progress">
+0 / 30
+</span>
+</div>
+
+</div>
+
+<div id="quiz"></div>
+
+<div class="actions">
+
+<button class="btn-primary"
+onclick="finishQuiz()">
+Calificar examen
+</button>
+
+<button class="btn-secondary"
+onclick="reiniciarExamen()">
+Reiniciar
+</button>
+
+</div>
+
+<div class="result" id="resultado">
+
+<h2>Resultado</h2>
+
+<p id="puntajeTexto"></p>
+
+<div id="revision"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const questions = [
+
+{
+q:"¿En qué período se encuentra el sodio (Na)?",
+o:["1","2","3","4"],
+a:2,
+exp:"El sodio está en el período 3."
+},
+
+{
+q:"¿Cuántos electrones de valencia tiene el oxígeno?",
+o:["2","4","6","8"],
+a:2,
+exp:"El oxígeno pertenece al grupo 16."
+},
+
+{
+q:"¿Cuál es la configuración electrónica del magnesio?",
+o:[
+"1s² 2s² 2p⁶ 3s²",
+"1s² 2s² 2p⁶",
+"1s² 2s² 2p⁵",
+"1s² 2s² 3s²"
+],
+a:0,
+exp:"El magnesio tiene 12 electrones."
+},
+
+{
+q:"¿Qué elemento tiene número atómico 17?",
+o:["Na","Cl","K","Ca"],
+a:1,
+exp:"El cloro tiene 17 protones."
+},
+
+{
+q:"¿Qué partícula determina la identidad de un elemento?",
+o:["Electrón","Neutrón","Protón","Orbital"],
+a:2,
+exp:"Los protones determinan el elemento."
+},
+
+{
+q:"¿Cuál es un metal alcalino?",
+o:["Ne","Na","Cl","Ar"],
+a:1,
+exp:"El sodio pertenece al grupo 1."
+},
+
+{
+q:"¿Qué grupo tienen los gases nobles?",
+o:["1","2","17","18"],
+a:3,
+exp:"Grupo 18."
+},
+
+{
+q:"¿Cuál es el símbolo del calcio?",
+o:["Cl","Ca","C","Co"],
+a:1,
+exp:"Ca es calcio."
+},
+
+{
+q:"¿Cuántos niveles de energía tiene un elemento del período 4?",
+o:["1","2","3","4"],
+a:3,
+exp:"El período indica niveles."
+},
+
+{
+q:"¿Cuál elemento tiene configuración 1s² 2s² 2p⁶ 3s¹?",
+o:["Mg","Na","Al","Ne"],
+a:1,
+exp:"Corresponde al sodio."
+},
+
+{
+q:"¿Qué elemento tiene 15 protones?",
+o:["P","S","Cl","Si"],
+a:0,
+exp:"Fósforo."
+},
+
+{
+q:"¿Cuál es un no metal?",
+o:["Fe","Cu","S","Al"],
+a:2,
+exp:"Azufre."
+},
+
+{
+q:"¿Qué elemento pertenece al grupo de los halógenos?",
+o:["Cl","Na","Mg","He"],
+a:0,
+exp:"Cloro."
+},
+
+{
+q:"¿Qué elemento tiene 2 electrones de valencia?",
+o:["Mg","Cl","Na","O"],
+a:0,
+exp:"Grupo 2."
+},
+
+{
+q:"¿Cuál es la carga del protón?",
+o:["Negativa","Positiva","Neutra","Variable"],
+a:1,
+exp:"Tiene carga positiva."
+},
+
+{
+q:"¿Qué partícula se encuentra fuera del núcleo?",
+o:["Protón","Neutrón","Electrón","Nucleón"],
+a:2,
+exp:"Electrones orbitan el núcleo."
+},
+
+{
+q:"¿Qué indica el grupo en la tabla periódica?",
+o:[
+"Niveles de energía",
+"Electrones de valencia",
+"Masa",
+"Neutrones"
+],
+a:1,
+exp:"Los grupos indican electrones externos."
+},
+
+{
+q:"¿Cuál elemento tiene símbolo K?",
+o:["Kriptón","Potasio","Calcio","Carbono"],
+a:1,
+exp:"K = potasio."
+},
+
+{
+q:"¿Qué elemento tiene 8 electrones?",
+o:["O","C","N","F"],
+a:0,
+exp:"Oxígeno neutro."
+},
+
+{
+q:"¿Qué elemento tiene configuración terminada en 3p⁵?",
+o:["Na","Cl","Mg","Al"],
+a:1,
+exp:"Cloro."
+},
+
+{
+q:"¿Cuál elemento tiene mayor carácter metálico?",
+o:["Na","Cl","O","F"],
+a:0,
+exp:"Sodio."
+},
+
+{
+q:"¿Qué partícula aporta masa pero no carga?",
+o:["Electrón","Protón","Neutrón","Ion"],
+a:2,
+exp:"Neutrón."
+},
+
+{
+q:"¿Cuál es el símbolo del hierro?",
+o:["H","Fe","Hg","Ir"],
+a:1,
+exp:"Fe = hierro."
+},
+
+{
+q:"¿Qué elemento tiene número atómico 20?",
+o:["Ca","K","Ar","Mg"],
+a:0,
+exp:"Calcio."
+},
+
+{
+q:"¿Cuál configuración corresponde al neón?",
+o:[
+"1s² 2s² 2p⁶",
+"1s² 2s²",
+"1s² 2p⁶",
+"1s² 2s¹"
+],
+a:0,
+exp:"Neón tiene 10 electrones."
+},
+
+{
+q:"¿Qué elemento tiene un electrón de valencia?",
+o:["Na","Mg","Cl","O"],
+a:0,
+exp:"Grupo 1."
+},
+
+{
+q:"¿Cuál elemento tiene mayor electronegatividad?",
+o:["Na","Cl","Mg","Al"],
+a:1,
+exp:"Cloro."
+},
+
+{
+q:"¿Qué elemento pertenece al período 2?",
+o:["Na","K","O","Ca"],
+a:2,
+exp:"Oxígeno."
+},
+
+{
+q:"¿Qué tipo de elemento es el helio?",
+o:["Metal","Halógeno","Gas noble","Metaloide"],
+a:2,
+exp:"Gas noble."
+},
+
+{
+q:"¿Cuál es la configuración del aluminio?",
+o:[
+"1s² 2s² 2p⁶ 3s² 3p¹",
+"1s² 2s² 2p⁵",
+"1s² 2s² 2p⁶",
+"1s² 2s² 3s²"
+],
+a:0,
+exp:"Al tiene 13 electrones."
+}
+
+];
+
+let current = 0;
+let answers = new Array(questions.length).fill(null);
+let examenFinalizado = false;
+
+const quiz = document.getElementById("quiz");
+
+function actualizarProgreso(){
+
+const respondidas =
+answers.filter(a => a !== null).length;
+
+document.getElementById("progress").textContent =
+`${respondidas} / ${questions.length}`;
+
+document.getElementById("qNum").textContent =
+current + 1;
+
+}
+
+function render(){
+
+quiz.innerHTML = "";
+
+questions.forEach((q,i)=>{
+
+let div = document.createElement("div");
+
+div.className =
+"question" + (i===current ? " active" : "");
+
+let opts = "";
+
+q.o.forEach((op,j)=>{
+
+let extraClass = "";
+
+if(answers[i] === j)
+extraClass += " selected";
+
+if(examenFinalizado){
+
+if(j === q.a)
+extraClass += " correct-answer";
+
+if(answers[i] === j && j !== q.a){
+extraClass += " wrong-answer";
+}
+
+}
+
+opts += `
+<div class="option${extraClass}"
+onclick="selectOption(${i},${j})">
+
+${String.fromCharCode(65+j)}. ${op}
+
+</div>
+`;
+
+});
+
+div.innerHTML = `
+
+<h3>${q.q}</h3>
+
+${opts}
+
+<div class="navigation">
+
+<button class="prev"
+onclick="prevQuestion()"
+${i===0 ? "disabled" : ""}>
+Anterior
+</button>
+
+${i===questions.length-1
+
+? `<button class="finish"
+onclick="finishQuiz()">
+Finalizar
+</button>`
+
+: `<button class="next"
+onclick="nextQuestion()">
+Siguiente
+</button>`
+
+}
+
+</div>
+
+`;
+
+quiz.appendChild(div);
+
+});
+
+actualizarProgreso();
+
+}
+
+function selectOption(i,j){
+
+if(examenFinalizado) return;
+
+answers[i] = j;
+
+render();
+
+}
+
+function nextQuestion(){
+
+if(current < questions.length-1){
+
+current++;
+
+render();
+
+}
+
+}
+
+function prevQuestion(){
+
+if(current > 0){
+
+current--;
+
+render();
+
+}
+
+}
+
+function finishQuiz(){
+
+if(examenFinalizado) return;
+
+examenFinalizado = true;
+
+let total = questions.length;
+
+let correctas = 0;
+
+let revisionHTML = "";
+
+questions.forEach((q,i)=>{
+
+const respuestaUsuario = answers[i];
+
+if(respuestaUsuario === q.a){
+
+correctas++;
+
+revisionHTML += `
+<div class="review-item correcta">
+
+<h4>
+Pregunta ${i+1}: ✅ Correcta
+</h4>
+
+<div class="explicacion">
+${q.exp}
+</div>
+
+</div>
+`;
+
+}else if(respuestaUsuario === null){
+
+revisionHTML += `
+<div class="review-item sin-responder">
+
+<h4>
+Pregunta ${i+1}: ⚠️ Sin responder
+</h4>
+
+<div class="explicacion">
+Respuesta correcta: ${q.o[q.a]}
+</div>
+
+</div>
+`;
+
+}else{
+
+revisionHTML += `
+<div class="review-item incorrecta">
+
+<h4>
+Pregunta ${i+1}: ❌ Incorrecta
+</h4>
+
+<div class="explicacion">
+
+Correcta: ${q.o[q.a]}
+
+<br><br>
+
+${q.exp}
+
+</div>
+
+</div>
+`;
+
+}
+
+});
+
+const porcentaje =
+((correctas/total)*100).toFixed(1);
+
+document.getElementById("puntajeTexto")
+.innerHTML = `
+
+Obtuviste
+<strong>${correctas}</strong>
+
+de
+
+<strong>${total}</strong>
+
+correctas.<br>
+
+Nota final:
+
+<strong>${porcentaje}%</strong>
+
+`;
+
+document.getElementById("revision")
+.innerHTML = revisionHTML;
+
+document.getElementById("resultado")
+.style.display = "block";
+
+render();
+
+}
+
+function reiniciarExamen(){
+
+location.reload();
+
+}
+
+function toggleTabla(){
+
+const tabla =
+document.getElementById("tablaBox");
+
+tabla.style.display =
+tabla.style.display === "block"
+? "none"
+: "block";
+
+}
+
+function toggleDiagrama(){
+
+const diagrama =
+document.getElementById("diagramaBox");
+
+diagrama.style.display =
+diagrama.style.display === "block"
+? "none"
+: "block";
+
+}
+
+render();
+
+</script>
+
+<script type="module" src="../party/party-timer.js"></script>
+<script type="module" src="../party/party-resultados.js"></script>
+
+</body>
+</html>

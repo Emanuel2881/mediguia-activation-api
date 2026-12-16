@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biología - Examen 9</title>
+
+<style>
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+body{
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(135deg,#f0fdf4,#ecfdf5,#dcfce7);
+  color:#14532d;
+  min-height:100vh;
+  padding:30px 15px;
+}
+
+.container{
+  max-width:950px;
+  margin:auto;
+  background:rgba(255,255,255,0.96);
+  padding:25px;
+  border-radius:24px;
+  box-shadow:0 12px 35px rgba(0,0,0,0.08);
+}
+
+.header{
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.header h1{
+  font-size:2.3rem;
+  color:#166534;
+  margin-bottom:10px;
+}
+
+.header p{
+  color:#3f6212;
+  line-height:1.6;
+}
+
+.top-link{
+  display:inline-block;
+  margin-top:12px;
+  color:#166534;
+  text-decoration:none;
+  font-weight:bold;
+}
+
+.top-link:hover{
+  text-decoration:underline;
+}
+
+.stats-bar{
+  display:flex;
+  gap:12px;
+  justify-content:center;
+  flex-wrap:wrap;
+  margin-bottom:20px;
+}
+
+.stat-box{
+  background:#ffffff;
+  border:1px solid #bbf7d0;
+  border-radius:14px;
+  padding:12px 18px;
+  min-width:150px;
+  text-align:center;
+}
+
+.question{
+  display:none;
+  background:#f7fff9;
+  border:1px solid #bbf7d0;
+  border-radius:20px;
+  padding:20px;
+}
+
+.question.active{
+  display:block;
+}
+
+.question h3{
+  line-height:1.6;
+  margin-bottom:15px;
+}
+
+.option{
+  background:#ecfdf5;
+  padding:12px;
+  margin:10px 0;
+  border-radius:12px;
+  cursor:pointer;
+  transition:0.2s ease;
+  border:1px solid transparent;
+}
+
+.option:hover{
+  border-color:#86efac;
+}
+
+.option.selected{
+  background:#16a34a;
+  color:white;
+}
+
+.option.correct-answer{
+  background:#bbf7d0;
+  color:#14532d;
+}
+
+.option.wrong-answer{
+  background:#fecaca;
+  color:#7f1d1d;
+}
+
+.navigation{
+  text-align:center;
+  margin-top:18px;
+}
+
+button{
+  border:none;
+  padding:11px 18px;
+  border-radius:12px;
+  margin:5px;
+  cursor:pointer;
+  font-weight:bold;
+  transition:0.2s ease;
+}
+
+button:hover{
+  transform:translateY(-2px);
+}
+
+.actions{
+  text-align:center;
+  margin-top:22px;
+}
+
+.btn-primary{
+  background:#16a34a;
+  color:white;
+}
+
+.btn-primary:hover{
+  background:#15803d;
+}
+
+.btn-secondary{
+  background:#dcfce7;
+  color:#166534;
+}
+
+.result{
+  display:none;
+  margin-top:25px;
+  padding:20px;
+  background:#f0fdf4;
+  border-radius:18px;
+  border:1px solid #bbf7d0;
+}
+
+.result h2{
+  color:#166534;
+  margin-bottom:10px;
+}
+
+.review-item{
+  background:white;
+  padding:12px;
+  margin:12px 0;
+  border-left:5px solid gray;
+  border-radius:10px;
+}
+
+.correcta{
+  border-left-color:#16a34a;
+}
+
+.incorrecta{
+  border-left-color:#dc2626;
+}
+
+.sin-responder{
+  border-left-color:#f59e0b;
+}
+
+.timer{
+  font-size:1.1rem;
+  font-weight:bold;
+  color:#166534;
+}
+
+.sources-box{
+  position:fixed;
+  bottom:18px;
+  left:18px;
+  width:230px;
+  background:rgba(255,255,255,0.75);
+  backdrop-filter:blur(10px);
+  border:1px solid rgba(255,255,255,0.5);
+  border-radius:18px;
+  padding:14px;
+  font-size:0.83rem;
+  line-height:1.5;
+  color:#14532d;
+  box-shadow:0 8px 22px rgba(0,0,0,0.08);
+  z-index:999;
+}
+
+.sources-header{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  margin-bottom:10px;
+}
+
+.sources-header h4{
+  color:#166534;
+}
+
+.sources-header button{
+  border:none;
+  background:#16a34a;
+  color:white;
+  padding:5px 10px;
+  border-radius:8px;
+  cursor:pointer;
+  font-size:0.75rem;
+}
+
+@media(max-width:700px){
+
+  .sources-box{
+    position:static;
+    width:100%;
+    margin-top:20px;
+  }
+
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+  <div class="header">
+    <h1>📘 Biología - Examen 9</h1>
+    <p>
+      Simulador mixto medio estilo específico de Medicina.
+    </p>
+
+    <a class="top-link" href="../biologia.html">← Volver a Biología</a>
+  </div>
+
+  <div class="stats-bar">
+
+    <div class="stat-box">
+      <span>Pregunta</span><br>
+      <b id="qNum">1</b> / 30
+    </div>
+
+    <div class="stat-box">
+      <span>Progreso</span><br>
+      <b id="progress">0 / 30</b>
+    </div>
+
+    <div class="stat-box">
+      <span>Tiempo</span><br>
+      <b class="timer" id="timer">30:00</b>
+    </div>
+
+  </div>
+
+  <div id="quiz"></div>
+
+  <div class="actions">
+    <button class="btn-primary" onclick="finish()">Calificar examen</button>
+    <button class="btn-secondary" onclick="resetExam()">Reiniciar</button>
+  </div>
+
+  <div class="result" id="resultado">
+    <h2>Resultado</h2>
+    <p id="score"></p>
+    <div id="review"></div>
+  </div>
+
+</div>
+
+<div class="sources-box">
+
+  <div class="sources-header">
+    <h4>Fuentes</h4>
+    <button onclick="toggleSources()" id="toggleBtn">Ocultar</button>
+  </div>
+
+  <div id="sourcesContent">
+    <div><strong>B2</strong> → Parcial Bio</div>
+    <div><strong>B3</strong> → Final Biología USAC</div>
+    <div><strong>B5</strong> → Bio-Química Medicina</div>
+    <div><strong>T1</strong> → Temario específico USAC</div>
+  </div>
+
+</div>
+
+<script>
+
+const questions = [
+
+{q:"Si una enzima pierde su estructura tridimensional, probablemente:",o:["Aumente ATP","Se desnaturalice y pierda función","Produzca ADN","Forme membranas"],a:1},
+
+{q:"¿Qué estructura celular sería más afectada por falta de fosfolípidos?",o:["Ribosoma","Membrana plasmática","Nucléolo","Centriolo"],a:1},
+
+{q:"¿Qué organelo aumentaría actividad en una célula con alta síntesis proteica?",o:["Lisosoma","RER","REL","Vacuola"],a:1},
+
+{q:"¿Qué transporte ocurrirá si una sustancia pasa de alta a baja concentración sin ATP?",o:["Activo","Pasivo","Vesicular","Endocitosis"],a:1},
+
+{q:"Una célula colocada en solución hipertónica probablemente:",o:["Gane agua","Permanezca igual","Pierda agua","Duplique ADN"],a:2},
+
+{q:"¿Qué proceso celular produciría menos ATP en ausencia de oxígeno?",o:["Respiración aeróbica","Krebs","Fermentación","Cadena transportadora"],a:2},
+
+{q:"¿Qué molécula transporta electrones hacia la cadena respiratoria?",o:["Glucosa","NADH","ADN","ARN"],a:1},
+
+{q:"¿Qué ocurriría si se inhibe ATP sintasa?",o:["Aumenta glucólisis","Disminuye ATP","Aumenta ADN","Se detiene mitosis"],a:1},
+
+{q:"¿Qué fase celular presenta mayor condensación cromosómica?",o:["Interfase","Profase","Metafase","Telofase"],a:2},
+
+{q:"¿Qué evento genera mayor variabilidad genética?",o:["Mitosis","Crossing over","Citocinesis","Replicación"],a:1},
+
+{q:"¿Qué ocurriría si no se separan cromosomas homólogos en meiosis I?",o:["Mutación puntual","No disyunción","Fermentación","Traducción"],a:1},
+
+{q:"¿Qué molécula sirve como molde durante transcripción?",o:["ARNm","Proteína","ADN","ATP"],a:2},
+
+{q:"¿Qué estructura reconoce codones durante traducción?",o:["ADN","ARNt","Lisosoma","Golgi"],a:1},
+
+{q:"Si cambia una sola base nitrogenada ocurre:",o:["Citocinesis","Mutación puntual","Difusión","Ósmosis"],a:1},
+
+{q:"¿Qué característica comparten ADN y ARN?",o:["Uracilo","Doble hélice","Nucleótidos","Desoxirribosa"],a:2},
+
+{q:"¿Qué probabilidad existe de obtener aa en Aa × aa?",o:["0%","25%","50%","75%"],a:2},
+
+{q:"¿Qué tipo de herencia suele aparecer más en hombres debido al cromosoma X?",o:["Autosómica dominante","Ligada al sexo","Codominante","Mitocondrial"],a:1},
+
+{q:"¿Qué proceso ocurre antes de división celular para asegurar información genética?",o:["Traducción","Respiración","Replicación ADN","Ósmosis"],a:2},
+
+{q:"¿Qué estructura participa directamente en síntesis de proteínas?",o:["Mitocondria","Ribosoma","Lisosoma","Peroxisoma"],a:1},
+
+{q:"¿Qué ocurre si falla la membrana plasmática?",o:["No habrá transporte selectivo","Aumenta meiosis","Desaparece ADN","Se detiene Krebs"],a:0},
+
+{q:"¿Qué proceso metabólico libera energía a partir de glucosa?",o:["Anabolismo","Catabolismo","Replicación","Mitosis"],a:1},
+
+{q:"¿Qué molécula aumenta cuando una célula necesita energía inmediata?",o:["ADN","ATP","Celulosa","ARNr"],a:1},
+
+{q:"¿Qué ocurriría si helicasa no funciona?",o:["No se separa ADN","No hay traducción","No hay membrana","No hay ósmosis"],a:0},
+
+{q:"¿Qué tipo de célula tendrá más mitocondrias?",o:["Poca actividad","Alta demanda energética","Sin núcleo","Vegetal inmadura"],a:1},
+
+{q:"¿Qué característica diferencia meiosis de mitosis?",o:["Separación cromátidas","Citocinesis","Reducción cromosómica","Replicación ADN"],a:2},
+
+{q:"¿Qué proceso usa vesículas para ingresar partículas grandes?",o:["Difusión","Fagocitosis","Ósmosis","Krebs"],a:1},
+
+{q:"¿Qué relación existe entre codón y anticodón?",o:["Son idénticos","Se repelen","Son complementarios","No interactúan"],a:2},
+
+{q:"¿Qué ocurre si un rasgo dominante está presente?",o:["Siempre queda oculto","Se expresa con un alelo","Necesita dos alelos","Desaparece en heterocigotos"],a:1},
+
+{q:"¿Qué molécula contiene instrucciones para síntesis proteica?",o:["Lípidos","ADN","Glucosa","ATP"],a:1},
+
+{q:"¿Qué proceso mantiene equilibrio interno celular?",o:["Mutación","Homeostasis","Mitosis","Crossing over"],a:1}
+
+];
+
+let current=0;
+let answers=new Array(questions.length).fill(null);
+let done=false;
+
+function render(){
+
+const quiz=document.getElementById("quiz");
+quiz.innerHTML="";
+
+questions.forEach((q,i)=>{
+
+const div=document.createElement("div");
+div.className="question"+(i===current?" active":"");
+
+let opts="";
+
+q.o.forEach((op,j)=>{
+
+let cls="";
+
+if(answers[i]===j) cls+=" selected";
+
+if(done){
+  if(j===q.a) cls+=" correct-answer";
+  if(answers[i]===j && j!==q.a) cls+=" wrong-answer";
+}
+
+opts+=`<div class="option${cls}" onclick="select(${i},${j})">${op}</div>`;
+
+});
+
+div.innerHTML=`
+<h3>${i+1}. ${q.q}</h3>
+
+${opts}
+
+<div class="navigation">
+
+<button onclick="prev()" ${i===0?"disabled":""}>Anterior</button>
+
+${i===questions.length-1
+? `<button onclick="finish()">Finalizar</button>`
+: `<button onclick="next()">Siguiente</button>`}
+
+</div>
+`;
+
+quiz.appendChild(div);
+
+});
+
+update();
+
+}
+
+function select(i,j){
+
+if(done)return;
+
+answers[i]=j;
+render();
+
+}
+
+function next(){
+
+if(current<questions.length-1){
+  current++;
+  render();
+}
+
+}
+
+function prev(){
+
+if(current>0){
+  current--;
+  render();
+}
+
+}
+
+function update(){
+
+document.getElementById("qNum").textContent=current+1;
+
+document.getElementById("progress").textContent=
+answers.filter(a=>a!==null).length+" / "+questions.length;
+
+}
+
+function finish(){
+
+done=true;
+
+let correct=0;
+let html="";
+
+questions.forEach((q,i)=>{
+
+const user=answers[i];
+
+let estado="sin-responder";
+
+if(user===q.a){
+  correct++;
+  estado="correcta";
+}
+else if(user!==null){
+  estado="incorrecta";
+}
+
+html+=`
+<div class="review-item ${estado}">
+<h4>Pregunta ${i+1}</h4>
+<p><b>Correcta:</b> ${q.o[q.a]}</p>
+</div>
+`;
+
+});
+
+const porcentaje=((correct/questions.length)*100).toFixed(1);
+
+let mensaje="";
+
+if(porcentaje>=85){
+  mensaje="🔥 Excelente resultado";
+}
+else if(porcentaje>=70){
+  mensaje="✅ Buen trabajo";
+}
+else if(porcentaje>=50){
+  mensaje="⚠️ Necesitas reforzar algunos temas";
+}
+else{
+  mensaje="❌ Debes estudiar más este tema";
+}
+
+document.getElementById("score").innerHTML=`
+<strong>${correct} / ${questions.length}</strong><br><br>
+Porcentaje: <strong>${porcentaje}%</strong><br><br>
+${mensaje}
+`;
+
+document.getElementById("review").innerHTML=html;
+
+document.getElementById("resultado").style.display="block";
+
+render();
+
+window.scrollTo({
+  top:document.body.scrollHeight,
+  behavior:"smooth"
+});
+
+}
+
+function resetExam(){
+
+current=0;
+answers=new Array(questions.length).fill(null);
+done=false;
+time=1800;
+
+document.getElementById("resultado").style.display="none";
+
+render();
+
+}
+
+function toggleSources(){
+
+const content=document.getElementById("sourcesContent");
+const button=document.getElementById("toggleBtn");
+
+if(content.style.display==="none"){
+  content.style.display="block";
+  button.textContent="Ocultar";
+}
+else{
+  content.style.display="none";
+  button.textContent="Mostrar";
+}
+
+}
+
+let time=1800;
+
+function updateTimer(){
+
+const minutes=Math.floor(time/60);
+const seconds=time%60;
+
+document.getElementById("timer").textContent=
+`${String(minutes).padStart(2,"0")}:${String(seconds).padStart(2,"0")}`;
+
+if(time>0 && !done){
+  time--;
+}
+else if(time===0 && !done){
+  finish();
+}
+
+}
+
+setInterval(updateTimer,1000);
+
+render();
+
+</script>
+
+<script type="module" src="../party/party-timer.js"></script>
+
+</body>
+</html>

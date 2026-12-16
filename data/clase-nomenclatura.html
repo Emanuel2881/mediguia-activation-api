@@ -1,0 +1,990 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Clase de Nomenclatura Química</title>
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+    }
+
+    :root{
+      --bg1:#0b1220;
+      --bg2:#172033;
+      --panel:#111827;
+      --panel2:#0f172a;
+      --line:#334155;
+      --text:#e5eefc;
+      --muted:#9fb0cc;
+      --blue:#2563eb;
+      --blue2:#60a5fa;
+      --green:#22c55e;
+      --yellow:#f59e0b;
+      --red:#ef4444;
+      --cyan:#06b6d4;
+    }
+
+    body{
+      font-family: Arial, Helvetica, sans-serif;
+      min-height:100vh;
+      background:
+        radial-gradient(circle at top left, rgba(37,99,235,0.20), transparent 28%),
+        radial-gradient(circle at bottom right, rgba(6,182,212,0.13), transparent 24%),
+        linear-gradient(135deg, var(--bg1), var(--bg2));
+      color:var(--text);
+      padding:24px;
+    }
+
+    .container{
+      width:min(1250px, 96%);
+      margin:auto;
+    }
+
+    .hero{
+      background:rgba(17,24,39,0.82);
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:30px;
+      padding:32px;
+      box-shadow:0 18px 50px rgba(0,0,0,0.28);
+      margin-bottom:22px;
+    }
+
+    .hero h1{
+      font-size: clamp(2rem, 5vw, 3.3rem);
+      margin-bottom:12px;
+      color:#dbeafe;
+    }
+
+    .hero p{
+      max-width:980px;
+      color:var(--muted);
+      line-height:1.75;
+      font-size:1.03rem;
+    }
+
+    .hero-actions{
+      display:flex;
+      flex-wrap:wrap;
+      gap:12px;
+      margin-top:20px;
+    }
+
+    .btn{
+      display:inline-block;
+      text-decoration:none;
+      padding:12px 18px;
+      border-radius:14px;
+      border:none;
+      cursor:pointer;
+      font-weight:bold;
+      transition:.2s ease;
+    }
+
+    .btn-primary{
+      background:linear-gradient(135deg, var(--blue), var(--blue2));
+      color:white;
+    }
+
+    .btn-secondary{
+      background:#0f172a;
+      color:white;
+      border:1px solid rgba(255,255,255,0.08);
+    }
+
+    .btn:hover{
+      transform:translateY(-2px);
+    }
+
+    .layout{
+      display:grid;
+      grid-template-columns:290px 1fr;
+      gap:22px;
+    }
+
+    .sidebar,
+    .main{
+      background:rgba(17,24,39,0.82);
+      border:1px solid rgba(255,255,255,0.08);
+      border-radius:26px;
+      box-shadow:0 18px 50px rgba(0,0,0,0.24);
+    }
+
+    .sidebar{
+      padding:18px;
+      height:fit-content;
+      position:sticky;
+      top:20px;
+    }
+
+    .sidebar h2{
+      font-size:1.15rem;
+      margin-bottom:14px;
+      color:#bfdbfe;
+    }
+
+    .sidebar-note{
+      margin-top:12px;
+      color:var(--muted);
+      font-size:0.94rem;
+      line-height:1.65;
+    }
+
+    .tab-btn{
+      width:100%;
+      text-align:left;
+      background:#0f172a;
+      color:var(--text);
+      border:1px solid rgba(255,255,255,0.06);
+      border-radius:16px;
+      padding:14px;
+      margin-bottom:10px;
+      cursor:pointer;
+      transition:.2s ease;
+      font-weight:bold;
+    }
+
+    .tab-btn:hover{
+      background:#182336;
+    }
+
+    .tab-btn.active{
+      background:linear-gradient(135deg, #1d4ed8, #2563eb);
+      border-color:transparent;
+    }
+
+    .main{
+      padding:24px;
+    }
+
+    .section-card{
+      background:#111827;
+      border:1px solid rgba(255,255,255,0.06);
+      border-radius:24px;
+      padding:24px;
+      margin-bottom:20px;
+    }
+
+    .section-card h3{
+      color:#bfdbfe;
+      font-size:1.38rem;
+      margin-bottom:12px;
+    }
+
+    .section-card h4{
+      color:#93c5fd;
+      font-size:1.08rem;
+      margin-bottom:10px;
+    }
+
+    .section-card p{
+      color:#d8e3f6;
+      line-height:1.75;
+      margin-bottom:12px;
+    }
+
+    .section-card ul{
+      margin-left:22px;
+      line-height:1.82;
+      color:#d8e3f6;
+    }
+
+    .board{
+      background:
+        linear-gradient(rgba(255,255,255,0.03), rgba(255,255,255,0.03)),
+        linear-gradient(180deg, #0b1220, #0f172a);
+      border:2px solid #334155;
+      border-radius:24px;
+      padding:24px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    .board::before{
+      content:"PIZARRÓN";
+      position:absolute;
+      top:12px;
+      right:18px;
+      font-size:0.8rem;
+      letter-spacing:2px;
+      color:rgba(255,255,255,0.12);
+      font-weight:bold;
+    }
+
+    .chalk h2{
+      font-size:2rem;
+      margin-bottom:14px;
+      color:#ecfeff;
+    }
+
+    .chalk p,.chalk li{
+      color:#f8fafc;
+      line-height:1.8;
+    }
+
+    .formula{
+      font-size:1.8rem;
+      font-weight:bold;
+      color:#fde68a;
+      margin:12px 0;
+    }
+
+    .formula sub{
+      font-size:0.7em;
+      vertical-align:sub;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit, minmax(240px, 1fr));
+      gap:16px;
+    }
+
+    .mini-card{
+      background:#0f172a;
+      border:1px solid rgba(255,255,255,0.06);
+      border-radius:20px;
+      padding:18px;
+    }
+
+    .mini-card h4{
+      margin-bottom:10px;
+      color:#93c5fd;
+    }
+
+    .mini-card p{
+      margin-bottom:10px;
+    }
+
+    .badge{
+      display:inline-block;
+      padding:8px 12px;
+      border-radius:999px;
+      font-size:0.84rem;
+      font-weight:bold;
+      margin:6px 6px 0 0;
+    }
+
+    .blue{ background:rgba(59,130,246,0.14); color:#93c5fd; }
+    .green{ background:rgba(34,197,94,0.14); color:#86efac; }
+    .yellow{ background:rgba(245,158,11,0.14); color:#fcd34d; }
+    .red{ background:rgba(239,68,68,0.14); color:#fca5a5; }
+    .cyan{ background:rgba(6,182,212,0.14); color:#67e8f9; }
+
+    .table-box{
+      overflow-x:auto;
+      margin-top:10px;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+    }
+
+    th, td{
+      border:1px solid var(--line);
+      padding:12px;
+      text-align:left;
+      vertical-align:top;
+      line-height:1.65;
+    }
+
+    th{
+      background:#172033;
+      color:#dbeafe;
+    }
+
+    td{
+      background:#0f172a;
+      color:#e5eefc;
+    }
+
+    .quiz-option{
+      width:100%;
+      text-align:left;
+      padding:12px 14px;
+      border-radius:14px;
+      border:1px solid rgba(255,255,255,0.07);
+      background:#0f172a;
+      color:white;
+      margin-top:10px;
+      cursor:pointer;
+      transition:0.2s ease;
+    }
+
+    .quiz-option:hover{
+      background:#172033;
+    }
+
+    .feedback{
+      margin-top:14px;
+      font-weight:bold;
+      min-height:24px;
+    }
+
+    .feedback.ok{ color:#86efac; }
+    .feedback.bad{ color:#fca5a5; }
+
+    .note{
+      padding:14px 16px;
+      border-radius:16px;
+      margin-top:12px;
+      line-height:1.7;
+      background:rgba(37,99,235,0.12);
+      border:1px solid rgba(96,165,250,0.18);
+      color:#dbeafe;
+    }
+
+    @media (max-width: 940px){
+      .layout{
+        grid-template-columns:1fr;
+      }
+      .sidebar{
+        position:static;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+
+    <div class="hero">
+      <h1>🎓 Clase de Nomenclatura Química</h1>
+      <p>
+        Esta página está hecha para enseñar y exponer. Tiene una estructura por pestañas, explicaciones amplias,
+        reconocimiento de compuestos, radicales frecuentes, ejemplos guiados, errores comunes y una mini evaluación.
+        La pestaña que abras se guarda automáticamente para que cuando vuelvas sigas en donde te quedaste.
+      </p>
+
+      <div class="hero-actions">
+        <a href="../quimica.html" class="btn btn-secondary">← Volver a química</a>
+        <button class="btn btn-primary" onclick="irAPizarron()">Ir al pizarrón</button>
+      </div>
+    </div>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <h2>Contenido de la clase</h2>
+
+        <button class="tab-btn active" onclick="cargarTema('intro', this)">📘 Introducción</button>
+        <button class="tab-btn" onclick="cargarTema('reconocer', this)">🧩 Reconocer compuestos</button>
+        <button class="tab-btn" onclick="cargarTema('tradicional', this)">🧠 Tradicional</button>
+        <button class="tab-btn" onclick="cargarTema('stock', this)">🔢 Stock</button>
+        <button class="tab-btn" onclick="cargarTema('sistematica', this)">📐 Sistemática</button>
+        <button class="tab-btn" onclick="cargarTema('comparacion', this)">⚖️ Comparación</button>
+        <button class="tab-btn" onclick="cargarTema('ejemplos', this)">🧪 Ejemplos guiados</button>
+        <button class="tab-btn" onclick="cargarTema('errores', this)">🚫 Errores comunes</button>
+        <button class="tab-btn" onclick="cargarTema('mini', this)">✅ Mini evaluación</button>
+
+        <div class="sidebar-note">
+          Aquí tienes una clase completa. La pestaña abierta se guarda automáticamente con <strong>localStorage</strong>.
+        </div>
+      </aside>
+
+      <main class="main">
+        <div id="contenido"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    function activarBoton(btn){
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+    }
+
+    function irAPizarron(){
+      const board = document.querySelector('.board');
+      if(board){
+        board.scrollIntoView({behavior:'smooth'});
+      }
+    }
+
+    function ponerSubindices(texto){
+      return texto.replace(/(\d+)/g, '<sub>$1</sub>');
+    }
+
+    function cargarTema(tipo, btn=null){
+      if(btn) activarBoton(btn);
+      localStorage.setItem('temaNomenclatura', tipo);
+
+      let html = '';
+
+      if(tipo === 'intro'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Introducción general</h2>
+            <p>
+              La nomenclatura química es el sistema que usamos para nombrar compuestos de forma correcta.
+              En esta clase nos enfocamos en tres sistemas principales:
+              <strong>tradicional</strong>, <strong>Stock</strong> y <strong>sistemática</strong>.
+            </p>
+            <p>
+              Para explicar bien este tema conviene seguir este orden:
+            </p>
+            <ul>
+              <li>Primero reconocer qué tipo de compuesto tengo</li>
+              <li>Luego decidir qué sistema de nomenclatura me están pidiendo</li>
+              <li>Finalmente aplicar las reglas de ese sistema</li>
+            </ul>
+          </div>
+
+          <div class="grid">
+            <div class="mini-card">
+              <h4>Pistas rápidas</h4>
+              <span class="badge blue">Romano = Stock</span>
+              <span class="badge green">mono/di/tri = Sistemática</span>
+              <span class="badge yellow">oso/ico = Tradicional</span>
+            </div>
+
+            <div class="mini-card">
+              <h4>Idea clave para decir en clase</h4>
+              <p>
+                No basta con memorizar nombres. También hay que saber leer la fórmula, reconocer grupos como OH, NO₃ o SO₄
+                y entender qué sistema se está usando.
+              </p>
+            </div>
+
+            <div class="mini-card">
+              <h4>Orden recomendado para enseñar</h4>
+              <ul>
+                <li>1. Reconocer compuestos</li>
+                <li>2. Stock</li>
+                <li>3. Sistemática</li>
+                <li>4. Tradicional</li>
+              </ul>
+            </div>
+          </div>
+        `;
+      }
+
+      if(tipo === 'reconocer'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Reconocer el tipo de compuesto</h2>
+            <p>
+              Antes de nombrar un compuesto, primero conviene identificar qué tipo de compuesto es.
+              Eso hace mucho más fácil saber cómo nombrarlo.
+            </p>
+            <p>
+              La idea es mirar la fórmula y buscar <strong>pistas</strong>.
+            </p>
+          </div>
+
+          <div class="section-card">
+            <h3>Pistas rápidas para reconocer compuestos</h3>
+            <div class="table-box">
+              <table>
+                <tr>
+                  <th>Pista en la fórmula</th>
+                  <th>Tipo de compuesto</th>
+                  <th>Ejemplo</th>
+                  <th>Cómo explicarlo</th>
+                </tr>
+                <tr>
+                  <td>Contiene <strong>OH</strong> unido a un metal</td>
+                  <td>Hidróxido</td>
+                  <td>NaOH, Ca(OH)₂, Fe(OH)₃</td>
+                  <td>Si aparece el grupo OH unido a un metal, normalmente es un hidróxido.</td>
+                </tr>
+                <tr>
+                  <td>Empieza con <strong>H</strong></td>
+                  <td>Ácido</td>
+                  <td>HCl, H₂SO₄, HNO₃</td>
+                  <td>Muchos ácidos comienzan con hidrógeno.</td>
+                </tr>
+                <tr>
+                  <td>Metal + oxígeno solamente</td>
+                  <td>Óxido básico</td>
+                  <td>Na₂O, CaO, Fe₂O₃</td>
+                  <td>Si solo ves metal y oxígeno, suele ser un óxido.</td>
+                </tr>
+                <tr>
+                  <td>No metal + oxígeno</td>
+                  <td>Anhídrido u óxido ácido</td>
+                  <td>CO₂, SO₃, N₂O₅</td>
+                  <td>Si hay oxígeno con un no metal, suele ser un anhídrido.</td>
+                </tr>
+                <tr>
+                  <td>Metal + radical</td>
+                  <td>Sal</td>
+                  <td>NaNO₃, K₂SO₄, CaCO₃</td>
+                  <td>Si aparece un metal unido a un radical como NO₃ o SO₄, es una sal.</td>
+                </tr>
+              </table>
+            </div>
+
+            <div class="note">
+              Frase útil para explicar: <strong>primero reconozco el grupo característico y luego nombro el compuesto</strong>.
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>Radicales que conviene reconocer</h3>
+            <p>
+              Muchos compuestos se identifican rápido cuando reconoces el radical.
+              Esto te ayuda a nombrarlos casi de inmediato.
+            </p>
+
+            <div class="table-box">
+              <table>
+                <tr>
+                  <th>Radical</th>
+                  <th>Nombre del radical</th>
+                  <th>Ejemplo</th>
+                  <th>Nombre del compuesto</th>
+                </tr>
+                <tr>
+                  <td>OH</td>
+                  <td>hidróxido</td>
+                  <td>NaOH</td>
+                  <td>hidróxido de sodio</td>
+                </tr>
+                <tr>
+                  <td>NO₃</td>
+                  <td>nitrato</td>
+                  <td>NaNO₃</td>
+                  <td>nitrato de sodio</td>
+                </tr>
+                <tr>
+                  <td>NO₂</td>
+                  <td>nitrito</td>
+                  <td>NaNO₂</td>
+                  <td>nitrito de sodio</td>
+                </tr>
+                <tr>
+                  <td>SO₄</td>
+                  <td>sulfato</td>
+                  <td>K₂SO₄</td>
+                  <td>sulfato de potasio</td>
+                </tr>
+                <tr>
+                  <td>SO₃</td>
+                  <td>sulfito</td>
+                  <td>Na₂SO₃</td>
+                  <td>sulfito de sodio</td>
+                </tr>
+                <tr>
+                  <td>CO₃</td>
+                  <td>carbonato</td>
+                  <td>CaCO₃</td>
+                  <td>carbonato de calcio</td>
+                </tr>
+                <tr>
+                  <td>PO₄</td>
+                  <td>fosfato</td>
+                  <td>Na₃PO₄</td>
+                  <td>fosfato de sodio</td>
+                </tr>
+                <tr>
+                  <td>ClO</td>
+                  <td>hipoclorito</td>
+                  <td>NaClO</td>
+                  <td>hipoclorito de sodio</td>
+                </tr>
+                <tr>
+                  <td>ClO₂</td>
+                  <td>clorito</td>
+                  <td>NaClO₂</td>
+                  <td>clorito de sodio</td>
+                </tr>
+                <tr>
+                  <td>ClO₃</td>
+                  <td>clorato</td>
+                  <td>NaClO₃</td>
+                  <td>clorato de sodio</td>
+                </tr>
+                <tr>
+                  <td>ClO₄</td>
+                  <td>perclorato</td>
+                  <td>NaClO₄</td>
+                  <td>perclorato de sodio</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+
+          <div class="section-card">
+            <h3>Cómo explicarlo con ejemplos</h3>
+            <div class="grid">
+              <div class="mini-card">
+                <h4>NaOH</h4>
+                <p>Tiene OH, así que es un hidróxido.</p>
+                <p><strong>Nombre:</strong> hidróxido de sodio</p>
+              </div>
+              <div class="mini-card">
+                <h4>Ca(OH)₂</h4>
+                <p>Tiene OH, así que también es un hidróxido.</p>
+                <p><strong>Nombre:</strong> hidróxido de calcio</p>
+              </div>
+              <div class="mini-card">
+                <h4>NaNO₃</h4>
+                <p>Tiene NO₃, que es nitrato.</p>
+                <p><strong>Nombre:</strong> nitrato de sodio</p>
+              </div>
+              <div class="mini-card">
+                <h4>K₂SO₄</h4>
+                <p>Tiene SO₄, que es sulfato.</p>
+                <p><strong>Nombre:</strong> sulfato de potasio</p>
+              </div>
+              <div class="mini-card">
+                <h4>CaCO₃</h4>
+                <p>Tiene CO₃, que es carbonato.</p>
+                <p><strong>Nombre:</strong> carbonato de calcio</p>
+              </div>
+              <div class="mini-card">
+                <h4>HNO₃</h4>
+                <p>Empieza con H, así que es un ácido.</p>
+                <p><strong>Nombre:</strong> ácido nítrico</p>
+              </div>
+            </div>
+
+            <div class="note">
+              Guion útil: <strong>NaNO₃ tiene Na, que es sodio, y NO₃, que es nitrato. Entonces el compuesto se llama nitrato de sodio.</strong>
+            </div>
+          </div>
+        `;
+      }
+
+      if(tipo === 'tradicional'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Nomenclatura tradicional</h2>
+            <p>
+              La nomenclatura tradicional usa nombres clásicos y se basa mucho en la valencia del elemento.
+              Aquí aparecen terminaciones como <strong>-oso</strong> y <strong>-ico</strong>.
+            </p>
+            <ul>
+              <li><strong>-oso</strong> indica la valencia menor</li>
+              <li><strong>-ico</strong> indica la valencia mayor</li>
+              <li>En algunos casos aparecen <strong>hipo-</strong> y <strong>per-</strong></li>
+            </ul>
+
+            <div class="formula">${ponerSubindices('FeO')} → óxido ferroso</div>
+            <div class="formula">${ponerSubindices('Fe2O3')} → óxido férrico</div>
+          </div>
+
+          <div class="section-card">
+            <h3>Explicación</h3>
+            <p>
+              Este sistema se parece más a un lenguaje clásico. Aquí no se usa número romano.
+              El nombre cambia según la valencia del elemento.
+            </p>
+            <ul>
+              <li>hierro con valencia menor → ferroso</li>
+              <li>hierro con valencia mayor → férrico</li>
+              <li>azufre con valencia menor → sulfuroso</li>
+              <li>azufre con valencia mayor → sulfúrico</li>
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplos importantes</h3>
+            <div class="table-box">
+              <table>
+                <tr>
+                  <th>Fórmula</th>
+                  <th>Nombre tradicional</th>
+                  <th>Idea clave</th>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('FeO')}</td>
+                  <td>óxido ferroso</td>
+                  <td>hierro en menor valencia</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('Fe2O3')}</td>
+                  <td>óxido férrico</td>
+                  <td>hierro en mayor valencia</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('SO2')}</td>
+                  <td>anhídrido sulfuroso</td>
+                  <td>azufre en menor valencia</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('SO3')}</td>
+                  <td>anhídrido sulfúrico</td>
+                  <td>azufre en mayor valencia</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if(tipo === 'stock'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Nomenclatura Stock</h2>
+            <p>
+              La nomenclatura Stock nombra el compuesto y luego indica el número de oxidación
+              usando números romanos.
+            </p>
+            <div class="formula">${ponerSubindices('Fe2O3')} → óxido de hierro (III)</div>
+            <div class="formula">${ponerSubindices('Cu2O')} → óxido de cobre (I)</div>
+          </div>
+
+          <div class="section-card">
+            <h3>Explicación</h3>
+            <ul>
+              <li>primero identificas la valencia del elemento principal</li>
+              <li>luego escribes el nombre del compuesto</li>
+              <li>al final colocas la valencia en número romano</li>
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo paso a paso</h3>
+            <p><strong>${ponerSubindices('Fe2O3')}</strong></p>
+            <ul>
+              <li>el oxígeno vale -2</li>
+              <li>hay 3 oxígenos → total -6</li>
+              <li>los 2 hierros deben sumar +6</li>
+              <li>cada hierro vale +3</li>
+              <li>nombre: óxido de hierro (III)</li>
+            </ul>
+          </div>
+        `;
+      }
+
+      if(tipo === 'sistematica'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Nomenclatura sistemática</h2>
+            <p>
+              La sistemática usa prefijos numéricos para indicar cuántos átomos hay.
+            </p>
+            <ul>
+              <li>mono = 1</li>
+              <li>di = 2</li>
+              <li>tri = 3</li>
+              <li>tetra = 4</li>
+              <li>penta = 5</li>
+            </ul>
+
+            <div class="formula">${ponerSubindices('CO2')} → dióxido de carbono</div>
+            <div class="formula">${ponerSubindices('Fe2O3')} → trióxido de dihierro</div>
+          </div>
+
+          <div class="section-card">
+            <h3>Explicación</h3>
+            <p>
+              Aquí lo importante es contar átomos. No te concentras tanto en mayor o menor valencia
+              como en la tradicional, ni en números romanos como en Stock.
+            </p>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo paso a paso</h3>
+            <p><strong>${ponerSubindices('Fe2O3')}</strong></p>
+            <ul>
+              <li>hay 3 oxígenos → trióxido</li>
+              <li>hay 2 hierros → dihierro</li>
+              <li>nombre completo → trióxido de dihierro</li>
+            </ul>
+          </div>
+        `;
+      }
+
+      if(tipo === 'comparacion'){
+        html = `
+          <div class="section-card">
+            <h3>Comparación entre los tres sistemas</h3>
+            <div class="table-box">
+              <table>
+                <tr>
+                  <th>Fórmula</th>
+                  <th>Tradicional</th>
+                  <th>Stock</th>
+                  <th>Sistemática</th>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('FeO')}</td>
+                  <td>óxido ferroso</td>
+                  <td>óxido de hierro (II)</td>
+                  <td>monóxido de hierro</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('Fe2O3')}</td>
+                  <td>óxido férrico</td>
+                  <td>óxido de hierro (III)</td>
+                  <td>trióxido de dihierro</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('SO3')}</td>
+                  <td>anhídrido sulfúrico</td>
+                  <td>óxido de azufre (VI)</td>
+                  <td>trióxido de azufre</td>
+                </tr>
+                <tr>
+                  <td>${ponerSubindices('Cu2O')}</td>
+                  <td>óxido cuproso</td>
+                  <td>óxido de cobre (I)</td>
+                  <td>monóxido de dicobre</td>
+                </tr>
+              </table>
+            </div>
+          </div>
+        `;
+      }
+
+      if(tipo === 'ejemplos'){
+        html = `
+          <div class="section-card board chalk">
+            <h2>Ejemplos guiados para explicar</h2>
+            <p>
+              Este apartado te sirve casi como guion para exponer.
+            </p>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo 1: ${ponerSubindices('Fe2O3')}</h3>
+            <ul>
+              <li><strong>Tradicional:</strong> óxido férrico</li>
+              <li><strong>Stock:</strong> óxido de hierro (III)</li>
+              <li><strong>Sistemática:</strong> trióxido de dihierro</li>
+            </ul>
+            <p>Es el mismo compuesto, pero cambia el nombre según el sistema.</p>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo 2: ${ponerSubindices('NaNO3')}</h3>
+            <ul>
+              <li>Na = sodio</li>
+              <li>NO₃ = nitrato</li>
+              <li><strong>Nombre:</strong> nitrato de sodio</li>
+            </ul>
+            <p>
+              Este ejemplo es bueno para explicar reconocimiento de radicales.
+            </p>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo 3: ${ponerSubindices('Ca(OH)2')}</h3>
+            <ul>
+              <li>tiene OH</li>
+              <li>OH es hidróxido</li>
+              <li>Ca es calcio</li>
+              <li><strong>Nombre:</strong> hidróxido de calcio</li>
+            </ul>
+          </div>
+
+          <div class="section-card">
+            <h3>Ejemplo 4: ${ponerSubindices('SO2')}</h3>
+            <ul>
+              <li><strong>Tradicional:</strong> anhídrido sulfuroso</li>
+              <li><strong>Stock:</strong> óxido de azufre (IV)</li>
+              <li><strong>Sistemática:</strong> dióxido de azufre</li>
+            </ul>
+          </div>
+        `;
+      }
+
+      if(tipo === 'errores'){
+        html = `
+          <div class="section-card">
+            <h3>Errores comunes</h3>
+            <ul>
+              <li>confundir tradicional con Stock</li>
+              <li>olvidar el número romano en Stock</li>
+              <li>poner mal los prefijos en sistemática</li>
+              <li>no contar bien los subíndices</li>
+              <li>confundir nitrato con nitrito</li>
+              <li>confundir sulfato con sulfito</li>
+              <li>no reconocer que OH indica hidróxido</li>
+            </ul>
+          </div>
+
+          <div class="grid">
+            <div class="mini-card">
+              <h4>Tip 1</h4>
+              <p>Si ves romano, piensa en Stock.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Tip 2</h4>
+              <p>Si ves mono, di o tri, piensa en sistemática.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Tip 3</h4>
+              <p>Si ves oso o ico, piensa en tradicional.</p>
+            </div>
+            <div class="mini-card">
+              <h4>Tip 4</h4>
+              <p>Si ves OH, revisa si es hidróxido.</p>
+            </div>
+          </div>
+        `;
+      }
+
+      if(tipo === 'mini'){
+        html = `
+          <div class="section-card">
+            <h3>Mini evaluación rápida</h3>
+            <p>Úsala para cerrar la clase con una comprobación sencilla.</p>
+
+            <p><strong>1. ¿Cuál opción está en nomenclatura Stock?</strong></p>
+            <button class="quiz-option" onclick="responder('fb1', this, false, 'No. Stock usa número romano.')">óxido férrico</button>
+            <button class="quiz-option" onclick="responder('fb1', this, true, 'Correcto. El número romano indica que es Stock.')">óxido de hierro (III)</button>
+            <button class="quiz-option" onclick="responder('fb1', this, false, 'No. Esa sería sistemática.')">trióxido de dihierro</button>
+            <div class="feedback" id="fb1"></div>
+
+            <p style="margin-top:18px;"><strong>2. ¿Cuál opción está en nomenclatura sistemática?</strong></p>
+            <button class="quiz-option" onclick="responder('fb2', this, false, 'No. Esa sería tradicional.')">anhídrido sulfúrico</button>
+            <button class="quiz-option" onclick="responder('fb2', this, false, 'No. Esa sería Stock.')">óxido de azufre (VI)</button>
+            <button class="quiz-option" onclick="responder('fb2', this, true, 'Correcto. El prefijo tri- es una pista de sistemática.')">trióxido de azufre</button>
+            <div class="feedback" id="fb2"></div>
+
+            <p style="margin-top:18px;"><strong>3. NaNO₃ se llama:</strong></p>
+            <button class="quiz-option" onclick="responder('fb3', this, false, 'No. NO₃ no es nitrito, es nitrato.')">nitrito de sodio</button>
+            <button class="quiz-option" onclick="responder('fb3', this, true, 'Correcto. Na es sodio y NO₃ es nitrato.')">nitrato de sodio</button>
+            <button class="quiz-option" onclick="responder('fb3', this, false, 'No. NaOH sería hidróxido de sodio.')">hidróxido de sodio</button>
+            <div class="feedback" id="fb3"></div>
+
+            <p style="margin-top:18px;"><strong>4. Si un compuesto tiene OH unido a un metal, normalmente es un:</strong></p>
+            <button class="quiz-option" onclick="responder('fb4', this, true, 'Correcto. El grupo OH es una pista de hidróxido.')">hidróxido</button>
+            <button class="quiz-option" onclick="responder('fb4', this, false, 'No. Revisa el grupo OH.')">anhídrido</button>
+            <button class="quiz-option" onclick="responder('fb4', this, false, 'No. No siempre será una sal.')">sal</button>
+            <div class="feedback" id="fb4"></div>
+          </div>
+        `;
+      }
+
+      document.getElementById('contenido').innerHTML = html;
+    }
+
+    function responder(id, btn, correcto, mensaje){
+      const fb = document.getElementById(id);
+      if(correcto){
+        btn.style.background = '#14532d';
+        fb.textContent = mensaje;
+        fb.className = 'feedback ok';
+      }else{
+        btn.style.background = '#7f1d1d';
+        fb.textContent = mensaje;
+        fb.className = 'feedback bad';
+      }
+    }
+
+    const guardado = localStorage.getItem('temaNomenclatura') || 'intro';
+    const botones = document.querySelectorAll('.tab-btn');
+    const mapa = {
+      intro: 0,
+      reconocer: 1,
+      tradicional: 2,
+      stock: 3,
+      sistematica: 4,
+      comparacion: 5,
+      ejemplos: 6,
+      errores: 7,
+      mini: 8
+    };
+
+    const botonInicial = botones[mapa[guardado]] || botones[0];
+    cargarTema(guardado, botonInicial);
+  </script>
+  <script type="module" src="../party/party-timer.js"></script>
+</body>
+</html>

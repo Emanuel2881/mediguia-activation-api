@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MediGuía</title>
+
+  <style>
+    *{
+      box-sizing:border-box;
+      margin:0;
+      padding:0;
+    }
+
+    html{
+      scroll-behavior:smooth;
+    }
+
+    body{
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(180deg,#eef6ff,#ffffff);
+      color:#1a2b3c;
+    }
+
+    header{
+      background:#2f80ed;
+      color:white;
+      padding:15px 40px;
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      flex-wrap:wrap;
+      position:sticky;
+      top:0;
+      z-index:1000;
+      box-shadow:0 4px 12px rgba(0,0,0,0.08);
+    }
+
+    .logo{
+      font-size:24px;
+      font-weight:bold;
+      cursor:pointer;
+    }
+
+    nav{
+      display:flex;
+      flex-wrap:wrap;
+      gap:18px;
+    }
+
+    nav button,
+    nav a{
+      background:none;
+      border:none;
+      color:white;
+      font-size:16px;
+      font-weight:bold;
+      cursor:pointer;
+      text-decoration:none;
+    }
+
+    nav button:hover,
+    nav a:hover{
+      text-decoration:underline;
+    }
+
+    .hero{
+      text-align:center;
+      padding:90px 20px 70px;
+      background: linear-gradient(135deg, rgba(47,128,237,0.10), rgba(255,255,255,0.6));
+    }
+
+    .hero h1{
+      font-size:42px;
+      margin-bottom:12px;
+      color:#1d4f91;
+    }
+
+    .hero p{
+      font-size:19px;
+      margin-bottom:22px;
+    }
+
+    .btn{
+      display:inline-block;
+      background:#2f80ed;
+      color:white;
+      padding:12px 22px;
+      border:none;
+      border-radius:10px;
+      cursor:pointer;
+      font-size:16px;
+      text-decoration:none;
+      font-weight:bold;
+      transition:0.25s;
+    }
+
+    .btn:hover{
+      background:#2369c7;
+      transform:translateY(-2px);
+    }
+
+    .section{
+      padding:65px 20px;
+      text-align:center;
+    }
+
+    .section h2{
+      font-size:34px;
+      margin-bottom:15px;
+      color:#1d4f91;
+    }
+
+    .section p{
+      max-width:850px;
+      margin:0 auto;
+      font-size:18px;
+      line-height:1.6;
+    }
+
+    .cards{
+      display:flex;
+      flex-wrap:wrap;
+      justify-content:center;
+      gap:22px;
+      margin-top:35px;
+    }
+
+    .card{
+      display:block;
+      background:white;
+      padding:20px;
+      border-radius:18px;
+      width:290px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.08);
+      transition:0.25s;
+      cursor:pointer;
+      text-decoration:none;
+      color:inherit;
+    }
+
+    .card:hover{
+      transform:translateY(-6px);
+    }
+
+    .card h3{
+      margin-bottom:10px;
+      color:#2f80ed;
+      font-size:18px;
+    }
+
+    .card p{
+      font-size:16px;
+      line-height:1.45;
+    }
+
+    .card img{
+      width:100%;
+      height:180px;
+      object-fit:cover;
+      border-radius:12px;
+      margin-bottom:14px;
+    }
+
+    .contacto-box{
+      max-width:700px;
+      margin:30px auto 0;
+      background:white;
+      padding:28px;
+      border-radius:18px;
+      box-shadow:0 8px 20px rgba(0,0,0,0.08);
+    }
+
+    .contacto-box p{
+      margin-bottom:10px;
+      font-size:17px;
+    }
+
+    footer{
+      background:#1a2b3c;
+      color:white;
+      text-align:center;
+      padding:22px;
+      margin-top:20px;
+    }
+
+
+
+    .hero-inner{
+      max-width:1050px;
+      margin:0 auto;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      gap:42px;
+    }
+    .hero-copy{flex:1; min-width:260px;}
+    .mascota{
+      width:190px;
+      height:190px;
+      object-fit:contain;
+      flex:0 0 auto;
+      filter:drop-shadow(0 8px 14px rgba(26,43,60,.12));
+    }
+    .tabs{
+      display:flex;
+      justify-content:center;
+      gap:14px;
+      padding:24px 20px 0;
+    }
+    .tab-btn{
+      border:2px solid #2f80ed;
+      color:#2f80ed;
+      background:white;
+      border-radius:12px;
+      padding:12px 28px;
+      font-size:16px;
+      font-weight:bold;
+      cursor:pointer;
+      transition:.2s;
+    }
+    .tab-btn:hover,.tab-btn.active{
+      background:#2f80ed;
+      color:white;
+      box-shadow:0 5px 14px rgba(47,128,237,.18);
+    }
+    .section[hidden]{display:none;}
+    .section{min-height:460px;}
+    nav button.active{ text-decoration:underline; text-underline-offset:6px; }
+
+    @media (max-width:700px){
+      header{
+        justify-content:center;
+        gap:14px;
+        text-align:center;
+      }
+
+      .hero-inner{flex-direction:column-reverse; gap:18px;}
+      .mascota{width:145px;height:145px;}
+      .tabs{gap:9px;}
+      .tab-btn{padding:11px 18px;flex:1;max-width:180px;}
+      .hero h1{font-size:32px;}
+
+      .hero p{
+        font-size:17px;
+      }
+
+      .section h2{
+        font-size:28px;
+      }
+
+      .card{
+        width:100%;
+        max-width:320px;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <div class="logo" onclick="irA('inicio')">MediGuía 🩺</div>
+
+    <nav>
+      <button onclick="irA('inicio')">Inicio</button>
+      <button class="active" data-tab="simuladores" onclick="mostrarPestana('simuladores')">Simuladores</button>
+      <button data-tab="clases" onclick="mostrarPestana('clases')">Clases</button>
+      <a href="quienes-somos.html">Quiénes somos</a>
+      <button onclick="irA('feedback')">Feedback</button>
+    </nav>
+  </header>
+
+<section class="hero" id="inicio">
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <h1>Prepárate para medicina</h1>
+        <p>Biología, Química, Habilidad Verbal y Numérica en un solo lugar</p>
+        <div style="display:flex; gap:15px; justify-content:center; flex-wrap:wrap; margin-top:20px;">
+          <button class="btn" onclick="mostrarPestana('simuladores')">Comenzar</button>
+        </div>
+      </div>
+      <img class="mascota" src="https://files.catbox.moe/z442hc.png" alt="DocMichi, mascota de MediGuía">
+    </div>
+  </section>
+
+  <div class="tabs" role="tablist" aria-label="Secciones principales">
+    <button class="tab-btn active" id="tab-simuladores" role="tab" aria-selected="true" aria-controls="simuladores" onclick="mostrarPestana('simuladores')">Simuladores</button>
+    <button class="tab-btn" id="tab-clases" role="tab" aria-selected="false" aria-controls="clases" onclick="mostrarPestana('clases')">Clases</button>
+  </div>
+
+  <section class="section" id="simuladores" role="tabpanel" aria-labelledby="tab-simuladores">
+    <h2>Simuladores</h2>
+    <p>Explora las áreas principales y entra a cada módulo por separado.</p>
+
+    <div class="cards">
+
+      <a class="card" href="biologia.html">
+        <img src="https://images.unsplash.com/photo-1530026405186-ed1f139313f8?auto=format&fit=crop&w=900&q=85" alt="Biología" loading="lazy">
+        <h3>Biología</h3>
+        <p>Organización de los seres vivos, célula, biomoléculas, metabolismo y más.</p>
+      </a>
+
+      <a class="card" href="quimica.html">
+        <img src="https://images.unsplash.com/photo-1532094349884-543bc11b234d?auto=format&fit=crop&w=900&q=85" alt="Química" loading="lazy">
+        <h3>Química</h3>
+        <p>Estructura atómica, mol, conversiones, reacciones químicas y conceptos clave.</p>
+      </a>
+
+      <a class="card" href="verbal.html">
+        <img src="https://images.unsplash.com/photo-1455390582262-044cdead277a?auto=format&fit=crop&w=900&q=85" alt="Habilidad Verbal" loading="lazy">
+        <h3>Habilidad Verbal</h3>
+        <p>Analogías, comprensión, vocabulario, relaciones lógicas y razonamiento verbal.</p>
+      </a>
+
+      <a class="card" href="numerica.html">
+        <img src="https://images.unsplash.com/photo-1635070041078-e363dbe005cb?auto=format&fit=crop&w=900&q=85" alt="Habilidad Numérica" loading="lazy">
+        <h3>Habilidad Numérica</h3>
+        <p>Razonamiento matemático, proporciones, operaciones y resolución de problemas.</p>
+      </a>
+    </div>
+  </section>
+
+
+  <section class="section" id="clases" role="tabpanel" aria-labelledby="tab-clases" hidden>
+    <h2>Clases</h2>
+    <p>Consulta las clases y contenidos teóricos organizados por área.</p>
+
+    <div class="cards">
+      <div class="card">
+        <img src="https://images.unsplash.com/photo-1579154204601-01588f351e67?auto=format&fit=crop&w=900&q=85" alt="Biología" loading="lazy">
+        <h3>Biología</h3>
+        <p>Material teórico, explicaciones y contenidos de esta área. Próximamente.</p>
+      </div>
+
+      <div class="card">
+        <img src="https://images.unsplash.com/photo-1582719471384-894fbb16e074?auto=format&fit=crop&w=900&q=85" alt="Química" loading="lazy">
+        <h3>Química</h3>
+        <p>Material teórico, explicaciones y contenidos de esta área. Próximamente.</p>
+      </div>
+
+      <div class="card">
+        <img src="https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=900&q=85" alt="Habilidad Verbal" loading="lazy">
+        <h3>Habilidad Verbal</h3>
+        <p>Material teórico, explicaciones y contenidos de esta área. Próximamente.</p>
+      </div>
+
+      <div class="card">
+        <img src="https://images.unsplash.com/photo-1509228468518-180dd4864904?auto=format&fit=crop&w=900&q=85" alt="Habilidad Numérica" loading="lazy">
+        <h3>Habilidad Numérica</h3>
+        <p>Material teórico, explicaciones y contenidos de esta área. Próximamente.</p>
+      </div>
+    </div>
+  </section>
+
+
+
+
+
+    <section class="section" id="feedback">
+  <h2>Feedback</h2>
+  <p>
+    Tu opinión nos ayuda a mejorar MediGuía. Si encontraste algún error, tienes una sugerencia
+    o una idea para nuevas funciones, puedes enviarla aquí.
+  </p>
+
+  <div style="margin-top:25px; margin-bottom:25px;">
+    <a 
+      class="btn" 
+      href="https://docs.google.com/forms/d/e/1FAIpQLSd8mC7RNbUifO1j2WZniM4ovLF1VRYyZg__YN4K0TKn-WtYlw/viewform" 
+      target="_blank">
+      Enviar feedback
+    </a>
+  </div>
+
+  <div class="contacto-box">
+    <p style="margin-bottom:0;">
+      Gracias por ayudarnos a seguir mejorando MediGuía 💙
+    </p>
+  </div>
+</section>
+
+  <footer>
+    <p>© 2026 MediGuía - Hecho para apoyar a futuros estudiantes de Medicina</p>
+  </footer>
+
+  <script>
+    function mostrarPestana(id){
+      ['simuladores','clases'].forEach(nombre => {
+        const panel = document.getElementById(nombre);
+        const tab = document.getElementById('tab-' + nombre);
+        const nav = document.querySelector('nav [data-tab="' + nombre + '"]');
+        const activo = nombre === id;
+        panel.hidden = !activo;
+        tab.classList.toggle('active', activo);
+        tab.setAttribute('aria-selected', String(activo));
+        if(nav) nav.classList.toggle('active', activo);
+      });
+      document.getElementById(id).scrollIntoView({behavior:'smooth', block:'start'});
+    }
+    function irA(id){
+      if(id === 'simuladores' || id === 'clases'){
+        mostrarPestana(id);
+        return;
+      }
+      const seccion = document.getElementById(id);
+      if(seccion) seccion.scrollIntoView({behavior:'smooth'});
+    }
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,873 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Química - Examen 8</title>
+
+<style>
+
+*{
+  box-sizing:border-box;
+  margin:0;
+  padding:0;
+}
+
+body{
+  font-family: Arial, Helvetica, sans-serif;
+  background: linear-gradient(135deg,#ecfeff,#f0f9ff,#cffafe);
+  color:#0f172a;
+  min-height:100vh;
+  padding:30px 15px;
+}
+
+.container{
+  max-width:950px;
+  margin:auto;
+  background:rgba(255,255,255,0.95);
+  padding:25px;
+  border-radius:24px;
+  box-shadow:0 12px 35px rgba(0,0,0,0.08);
+}
+
+.header{
+  text-align:center;
+  margin-bottom:20px;
+}
+
+.header h1{
+  font-size: clamp(1.9rem,4vw,2.7rem);
+  margin-bottom:10px;
+  color:#0f766e;
+}
+
+.header p{
+  color:#0f766e;
+  opacity:0.9;
+}
+
+.top-link{
+  display:inline-block;
+  margin-top:12px;
+  color:#0891b2;
+  text-decoration:none;
+  font-weight:bold;
+}
+
+.tools-buttons{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  flex-wrap:wrap;
+  margin:20px 0;
+}
+
+.tool-btn{
+  background:#0891b2;
+  color:white;
+  border:none;
+  border-radius:14px;
+  padding:12px 18px;
+  font-size:1rem;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.visual-box{
+  display:none;
+  background:#f8feff;
+  border:1px solid #bae6fd;
+  border-radius:18px;
+  padding:16px;
+  margin-bottom:20px;
+}
+
+.guide-rule{
+  background:white;
+  border-left:5px solid #06b6d4;
+  padding:12px;
+  border-radius:10px;
+  margin-bottom:10px;
+}
+
+.stats-bar{
+  display:flex;
+  flex-wrap:wrap;
+  gap:12px;
+  justify-content:center;
+  margin-bottom:20px;
+}
+
+.stat-box{
+  background:#fff;
+  border:1px solid #bae6fd;
+  border-radius:14px;
+  padding:12px 18px;
+  min-width:150px;
+  text-align:center;
+}
+
+.stat-label{
+  display:block;
+  font-size:0.9rem;
+  color:#0891b2;
+  margin-bottom:4px;
+  font-weight:bold;
+}
+
+.stat-value{
+  display:block;
+  font-size:1.15rem;
+  color:#0f172a;
+  font-weight:bold;
+}
+
+.question{
+  display:none;
+  background:#f8feff;
+  border:1px solid #bae6fd;
+  border-radius:20px;
+  padding:20px;
+  margin-bottom:18px;
+}
+
+.question.active{
+  display:block;
+}
+
+.question h3{
+  font-size:1.08rem;
+  line-height:1.6;
+  color:#0f766e;
+  margin-bottom:14px;
+}
+
+.option{
+  display:block;
+  background:#ecfeff;
+  padding:12px 14px;
+  margin:10px 0;
+  border-radius:12px;
+  cursor:pointer;
+  transition:0.2s;
+}
+
+.option:hover{
+  background:#cffafe;
+}
+
+.option.selected{
+  background:#06b6d4;
+  color:white;
+}
+
+.option.correct-answer{
+  background:#dcfce7 !important;
+  color:#166534 !important;
+}
+
+.option.wrong-answer{
+  background:#fee2e2 !important;
+  color:#991b1b !important;
+}
+
+.navigation{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-top:18px;
+}
+
+button{
+  border:none;
+  border-radius:14px;
+  padding:12px 20px;
+  font-size:1rem;
+  font-weight:bold;
+  cursor:pointer;
+}
+
+.prev{
+  background:#a5f3fc;
+  color:#0f766e;
+}
+
+.next{
+  background:#06b6d4;
+  color:white;
+}
+
+.finish{
+  background:#0891b2;
+  color:white;
+}
+
+.actions{
+  display:flex;
+  justify-content:center;
+  gap:12px;
+  margin-top:25px;
+}
+
+.btn-primary{
+  background:#0891b2;
+  color:white;
+}
+
+.btn-secondary{
+  background:#cffafe;
+  color:#0f766e;
+}
+
+.result{
+  margin-top:25px;
+  padding:20px;
+  border-radius:18px;
+  background:#f0fdfa;
+  border:1px solid #bae6fd;
+  display:none;
+}
+
+.review-item{
+  background:white;
+  border-radius:14px;
+  padding:14px;
+  margin-bottom:12px;
+}
+
+.review-item.correcta{
+  border-left:6px solid #22c55e;
+}
+
+.review-item.incorrecta{
+  border-left:6px solid #ef4444;
+}
+
+.review-item.sin-responder{
+  border-left:6px solid #f59e0b;
+}
+
+.explicacion{
+  margin-top:8px;
+  padding:10px;
+  background:#f8fafc;
+  border-radius:10px;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<div class="header">
+
+<h1>💀 Química - Examen 8</h1>
+
+<p>
+Simulador avanzado de química
+</p>
+
+<a class="top-link" href="../quimica.html">
+← Volver a química
+</a>
+
+</div>
+
+<div class="tools-buttons">
+
+<button onclick="toggleGuia()" class="tool-btn">
+🧪 Guía rápida
+</button>
+
+</div>
+
+<div class="visual-box" id="guiaBox">
+
+<div class="guide-rule">
+Metal + no metal → iónico
+</div>
+
+<div class="guide-rule">
+No metal + no metal → covalente
+</div>
+
+<div class="guide-rule">
+mol = masa / masa molar
+</div>
+
+<div class="guide-rule">
+Oxidación = pérdida de electrones
+</div>
+
+</div>
+
+<div class="stats-bar">
+
+<div class="stat-box">
+<span class="stat-label">Pregunta actual</span>
+
+<span class="stat-value">
+<span id="qNum">1</span> / 30
+</span>
+</div>
+
+<div class="stat-box">
+<span class="stat-label">Progreso</span>
+
+<span class="stat-value" id="progress">
+0 / 30
+</span>
+</div>
+
+</div>
+
+<div id="quiz"></div>
+
+<div class="actions">
+
+<button class="btn-primary"
+onclick="finishQuiz()">
+Calificar examen
+</button>
+
+<button class="btn-secondary"
+onclick="reiniciarExamen()">
+Reiniciar
+</button>
+
+</div>
+
+<div class="result" id="resultado">
+
+<h2>Resultado</h2>
+
+<p id="puntajeTexto"></p>
+
+<div id="revision"></div>
+
+</div>
+
+</div>
+
+<script>
+
+const questions = [
+
+{
+q:"El CO presenta:",
+o:[
+"3 enlaces simples",
+"2 simples y 1 dativo",
+"1 doble y 1 simple",
+"2 dativos y 1 doble"
+],
+a:1,
+exp:"CO suele representarse con dos enlaces covalentes y uno coordinado."
+},
+
+{
+q:"¿Cuál compuesto presenta enlace covalente polar?",
+o:["NaCl","O₂","HCl","Fe"],
+a:2,
+exp:"HCl tiene diferencia de electronegatividad."
+},
+
+{
+q:"¿Cuántos enlaces simples presenta NH₃?",
+o:["1","2","3","4"],
+a:2,
+exp:"N se une a 3 H."
+},
+
+{
+q:"¿Cuál es la masa molar de H₂SO₄?",
+o:["98","80","64","120"],
+a:0,
+exp:"2+32+64."
+},
+
+{
+q:"¿Qué elemento tiene mayor electronegatividad?",
+o:["Na","Mg","Cl","Al"],
+a:2,
+exp:"Cloro."
+},
+
+{
+q:"¿Cuál ecuación está balanceada?",
+o:[
+"H₂ + O₂ → H₂O",
+"2H₂ + O₂ → 2H₂O",
+"H₂ + O₂ → 2H₂O",
+"2H₂ + 2O₂ → H₂O"
+],
+a:1,
+exp:"Mismos átomos."
+},
+
+{
+q:"¿Cuántos moles son 44 g de CO₂?",
+o:["0.5","1","2","4"],
+a:1,
+exp:"44 g/mol."
+},
+
+{
+q:"¿Qué tipo de enlace hay en NaCl?",
+o:["Covalente","Metálico","Iónico","Polar"],
+a:2,
+exp:"Metal + no metal."
+},
+
+{
+q:"¿Cuál elemento tiene configuración 1s²2s²2p⁶3s¹?",
+o:["Mg","Na","Cl","Al"],
+a:1,
+exp:"Sodio."
+},
+
+{
+q:"¿Qué ocurre en oxidación?",
+o:[
+"Gana electrones",
+"Pierde electrones",
+"Gana protones",
+"Pierde neutrones"
+],
+a:1,
+exp:"Oxidación = pérdida."
+},
+
+{
+q:"¿Cuántos enlaces dobles tiene CO₂?",
+o:["0","1","2","3"],
+a:2,
+exp:"O=C=O."
+},
+
+{
+q:"¿Cuál compuesto tiene enlace metálico?",
+o:["NaCl","Fe","H₂O","CO₂"],
+a:1,
+exp:"Metal puro."
+},
+
+{
+q:"¿Qué tipo de enlace tiene H₂O?",
+o:[
+"Iónico",
+"Covalente polar",
+"Metálico",
+"Covalente no polar"
+],
+a:1,
+exp:"Molécula polar."
+},
+
+{
+q:"¿Cuántos gramos son 2 mol de H₂O?",
+o:["18","36","54","72"],
+a:1,
+exp:"18×2."
+},
+
+{
+q:"¿Qué elemento tiene mayor radio atómico?",
+o:["Na","Cl","O","F"],
+a:0,
+exp:"Más hacia izquierda."
+},
+
+{
+q:"¿Cuántos enlaces covalentes tiene SO₄²⁻?",
+o:["4","5","6","8"],
+a:2,
+exp:"2 dobles y 2 simples."
+},
+
+{
+q:"¿Qué compuesto conduce electricidad fundido?",
+o:["CO₂","NaCl","O₂","CH₄"],
+a:1,
+exp:"Compuesto iónico."
+},
+
+{
+q:"¿Cuántos enlaces simples tiene CH₄?",
+o:["2","3","4","5"],
+a:2,
+exp:"Carbono unido a 4 H."
+},
+
+{
+q:"¿Cuál es el número de Avogadro?",
+o:[
+"3.14×10²³",
+"6.022×10²³",
+"9×10²³",
+"1×10²³"
+],
+a:1,
+exp:"Cantidad de partículas por mol."
+},
+
+{
+q:"¿Qué elemento pertenece al grupo 18?",
+o:["Na","Cl","Ne","Mg"],
+a:2,
+exp:"Gas noble."
+},
+
+{
+q:"¿Cuál presenta enlace covalente no polar?",
+o:["HCl","H₂O","O₂","NaCl"],
+a:2,
+exp:"Mismos átomos."
+},
+
+{
+q:"¿Cuántos moles son 18 g de agua?",
+o:["0.5","1","2","3"],
+a:1,
+exp:"18 g/mol."
+},
+
+{
+q:"¿Qué tipo de compuesto es NaOH?",
+o:["Ácido","Óxido","Hidróxido","Sal"],
+a:2,
+exp:"Contiene OH."
+},
+
+{
+q:"¿Cuál tiene mayor energía de ionización?",
+o:["Na","Mg","Cl","K"],
+a:2,
+exp:"Cloro."
+},
+
+{
+q:"¿Qué enlace aparece en NH₄⁺?",
+o:["Iónico","Dativo","Metálico","Triple"],
+a:1,
+exp:"Un H⁺ acepta par electrónico."
+},
+
+{
+q:"¿Cuál es la masa molar de NaCl?",
+o:["58.5","40","74","65"],
+a:0,
+exp:"23+35.5."
+},
+
+{
+q:"¿Qué compuesto presenta enlace iónico?",
+o:["MgO","CO₂","CH₄","O₂"],
+a:0,
+exp:"Metal + oxígeno."
+},
+
+{
+q:"¿Cuántos gramos son 3 mol de O₂?",
+o:["96","64","32","48"],
+a:0,
+exp:"32×3."
+},
+
+{
+q:"¿Qué propiedad aumenta hacia la derecha?",
+o:[
+"Radio atómico",
+"Carácter metálico",
+"Electronegatividad",
+"Tamaño"
+],
+a:2,
+exp:"Electronegatividad."
+},
+
+{
+q:"¿Qué ley se cumple al balancear ecuaciones?",
+o:[
+"Conservación de masa",
+"Ley gravitacional",
+"Ley térmica",
+"Ley periódica"
+],
+a:0,
+exp:"La masa total se conserva."
+}
+
+];
+
+let current = 0;
+let answers = new Array(questions.length).fill(null);
+let examenFinalizado = false;
+
+const quiz = document.getElementById("quiz");
+
+function actualizarProgreso(){
+
+const respondidas =
+answers.filter(a => a !== null).length;
+
+document.getElementById("progress").textContent =
+`${respondidas} / ${questions.length}`;
+
+document.getElementById("qNum").textContent =
+current + 1;
+
+}
+
+function render(){
+
+quiz.innerHTML = "";
+
+questions.forEach((q,i)=>{
+
+let div = document.createElement("div");
+
+div.className =
+"question" + (i===current ? " active" : "");
+
+let opts = "";
+
+q.o.forEach((op,j)=>{
+
+let extraClass = "";
+
+if(answers[i] === j)
+extraClass += " selected";
+
+if(examenFinalizado){
+
+if(j === q.a)
+extraClass += " correct-answer";
+
+if(answers[i] === j && j !== q.a){
+extraClass += " wrong-answer";
+}
+
+}
+
+opts += `
+<div class="option${extraClass}"
+onclick="selectOption(${i},${j})">
+
+${String.fromCharCode(65+j)}. ${op}
+
+</div>
+`;
+
+});
+
+div.innerHTML = `
+
+<h3>${q.q}</h3>
+
+${opts}
+
+<div class="navigation">
+
+<button class="prev"
+onclick="prevQuestion()"
+${i===0 ? "disabled" : ""}>
+Anterior
+</button>
+
+${i===questions.length-1
+
+? `<button class="finish"
+onclick="finishQuiz()">
+Finalizar
+</button>`
+
+: `<button class="next"
+onclick="nextQuestion()">
+Siguiente
+</button>`
+
+}
+
+</div>
+
+`;
+
+quiz.appendChild(div);
+
+});
+
+actualizarProgreso();
+
+}
+
+function selectOption(i,j){
+
+if(examenFinalizado) return;
+
+answers[i] = j;
+
+render();
+
+}
+
+function nextQuestion(){
+
+if(current < questions.length-1){
+
+current++;
+
+render();
+
+}
+
+}
+
+function prevQuestion(){
+
+if(current > 0){
+
+current--;
+
+render();
+
+}
+
+}
+
+function finishQuiz(){
+
+if(examenFinalizado) return;
+
+examenFinalizado = true;
+
+let total = questions.length;
+
+let correctas = 0;
+
+let revisionHTML = "";
+
+questions.forEach((q,i)=>{
+
+const respuestaUsuario = answers[i];
+
+if(respuestaUsuario === q.a){
+
+correctas++;
+
+revisionHTML += `
+<div class="review-item correcta">
+
+<h4>
+Pregunta ${i+1}: ✅ Correcta
+</h4>
+
+<div class="explicacion">
+${q.exp}
+</div>
+
+</div>
+`;
+
+}else if(respuestaUsuario === null){
+
+revisionHTML += `
+<div class="review-item sin-responder">
+
+<h4>
+Pregunta ${i+1}: ⚠️ Sin responder
+</h4>
+
+<div class="explicacion">
+Respuesta correcta: ${q.o[q.a]}
+</div>
+
+</div>
+`;
+
+}else{
+
+revisionHTML += `
+<div class="review-item incorrecta">
+
+<h4>
+Pregunta ${i+1}: ❌ Incorrecta
+</h4>
+
+<div class="explicacion">
+
+Correcta: ${q.o[q.a]}
+
+<br><br>
+
+${q.exp}
+
+</div>
+
+</div>
+`;
+
+}
+
+});
+
+const porcentaje =
+((correctas/total)*100).toFixed(1);
+
+document.getElementById("puntajeTexto")
+.innerHTML = `
+
+Obtuviste
+<strong>${correctas}</strong>
+
+de
+
+<strong>${total}</strong>
+
+correctas.<br>
+
+Nota final:
+
+<strong>${porcentaje}%</strong>
+
+`;
+
+document.getElementById("revision")
+.innerHTML = revisionHTML;
+
+document.getElementById("resultado")
+.style.display = "block";
+
+render();
+
+}
+
+function reiniciarExamen(){
+
+location.reload();
+
+}
+
+function toggleGuia(){
+
+const box =
+document.getElementById("guiaBox");
+
+box.style.display =
+box.style.display === "block"
+? "none"
+: "block";
+
+}
+
+render();
+
+</script>
+
+<script type="module" src="../party/party-timer.js"></script>
+<script type="module" src="../party/party-resultados.js"></script>
+
+</body>
+</html>

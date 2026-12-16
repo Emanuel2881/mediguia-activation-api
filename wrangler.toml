@@ -1,0 +1,8 @@
+name = "mediguia-activation-api"
+main = "worker.js"
+compatibility_date = "2026-12-16"
+
+[vars]
+FIREBASE_PROJECT_ID = "mediguia-access"
+SITE_ORIGIN = "https://docmichi2026.github.io"
+ADMIN_ORIGIN = "https://docmichi2026.github.io"

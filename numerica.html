@@ -1,0 +1,568 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Matemáticas - Habilidad Numérica</title>
+  <style> 
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+    }
+
+    :root {
+      --bg-gradient: linear-gradient(135deg, #eff6ff, #dbeafe, #bfdbfe);
+      --text-main: #1e3a8a;
+      --title-color: #1d4ed8;
+      --subtitle-color: #1e40af;
+      --box-bg: rgba(255,255,255,0.9);
+      --box-border: rgba(255,255,255,0.6);
+      --card-bg: rgba(255,255,255,0.9);
+      --card-border: rgba(255,255,255,0.7);
+      --card-shadow: rgba(0,0,0,0.08);
+      --card-hover-shadow: rgba(29,78,216,0.14);
+      --btn-bg: #3b82f6;
+      --btn-hover: #2563eb;
+      --slider-bg: #cbd5e1;
+    }
+
+    body.modo-dificil {
+      --bg-gradient: linear-gradient(135deg, #0f172a, #1e293b, #090d16);
+      --text-main: #f8fafc;
+      --title-color: #38bdf8;
+      --subtitle-color: #7dd3fc;
+      --box-bg: rgba(30, 41, 59, 0.95);
+      --box-border: #0284c7;
+      --card-bg: #1e293b;
+      --card-border: #0284c7;
+      --card-shadow: rgba(0,0,0,0.4);
+      --card-hover-shadow: rgba(56,189,248,0.25);
+      --btn-bg: #0284c7;
+      --btn-hover: #0369a1;
+      --slider-bg: #334155;
+    }
+
+    body{
+      font-family: Arial, Helvetica, sans-serif;
+      min-height:100vh;
+      background: var(--bg-gradient);
+      color: var(--text-main);
+      transition: background 0.3s, color 0.3s;
+    }
+
+    header{
+      text-align:center;
+      padding:40px 20px 20px;
+    }
+
+    header h1{
+      font-size: clamp(2rem, 5vw, 3.2rem);
+      color: var(--title-color);
+      margin-bottom:12px;
+    }
+
+    header p{
+      max-width:760px;
+      margin:auto;
+      font-size:1.05rem;
+      line-height:1.6;
+      color: var(--subtitle-color);
+    }
+
+    .container{
+      width:min(1100px, 92%);
+      margin:0 auto 50px;
+    }
+
+    .top-box{
+      background: var(--box-bg);
+      backdrop-filter: blur(8px);
+      border:1px solid var(--box-border);
+      border-radius:24px;
+      padding:28px;
+      box-shadow:0 10px 30px rgba(0,0,0,0.1);
+      margin-bottom:30px;
+      text-align:center;
+      transition: background 0.3s, border-color 0.3s;
+    }
+
+    .top-box h2{
+      color: var(--title-color);
+      margin-bottom:10px;
+      font-size:1.5rem;
+    }
+
+    .top-box p{
+      color: var(--text-main);
+      line-height:1.6;
+      max-width:760px;
+      margin:auto;
+    }
+
+    /* ESTILOS DEL SWITCH DE MODO EVALUACIÓN / DIFÍCIL */
+    .switch-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 15px;
+      margin: 20px auto 10px;
+      background: var(--card-bg);
+      padding: 14px 24px;
+      border-radius: 50px;
+      width: fit-content;
+      box-shadow: 0 4px 15px var(--card-shadow);
+      border: 1px solid var(--card-border);
+    }
+
+    .switch-label {
+      font-weight: bold;
+      color: var(--subtitle-color);
+      font-size: 0.95rem;
+    }
+
+    .switch {
+      position: relative;
+      display: inline-block;
+      width: 56px;
+      height: 28px;
+    }
+
+    .switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background-color: var(--slider-bg);
+      transition: .3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 20px;
+      width: 20px;
+      left: 4px;
+      bottom: 4px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: #0284c7;
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(28px);
+    }
+
+    .actions{
+      display:flex;
+      justify-content:center;
+      margin-top:18px;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .back-btn{
+      text-decoration:none;
+      background: var(--btn-bg);
+      color:white;
+      padding:12px 18px;
+      border-radius:12px;
+      font-weight:bold;
+      transition:0.2s ease;
+    }
+
+    .back-btn:hover{
+      background: var(--btn-hover);
+      transform:translateY(-2px);
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns:repeat(auto-fit, minmax(250px, 1fr));
+      gap:22px;
+    }
+
+    .card{
+      background: var(--card-bg);
+      border-radius:22px;
+      padding:24px;
+      box-shadow:0 10px 25px var(--card-shadow);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.3s, border-color 0.3s;
+      border:1px solid var(--card-border);
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .card:hover{
+      transform: translateY(-6px);
+      box-shadow:0 14px 32px var(--card-hover-shadow);
+    }
+
+    .card .icon{
+      font-size:2rem;
+      margin-bottom:12px;
+    }
+
+    .card h3{
+      color: var(--title-color);
+      margin-bottom:10px;
+      font-size:1.3rem;
+    }
+
+    .card p{
+      color: var(--text-main);
+      line-height:1.55;
+      margin-bottom:18px;
+      min-height:88px;
+      opacity: 0.9;
+    }
+
+    .card a{
+      display:inline-block;
+      text-align: center;
+      text-decoration:none;
+      background: var(--btn-bg);
+      color:white;
+      padding:11px 18px;
+      border-radius:12px;
+      font-weight:bold;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .card a:hover{
+      background: var(--btn-hover);
+      transform: scale(1.03);
+    }
+
+    footer{
+      text-align:center;
+      padding:20px;
+      color: var(--subtitle-color);
+      font-size:0.95rem;
+    }
+
+    @media (max-width: 600px){
+      .card p{
+        min-height:auto;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1 id="tituloPrincipal">🧠 Matemáticas</h1>
+    <p id="subtituloPrincipal">
+      Aquí están organizados mis exámenes digitales de habilidad numérica para practicar de forma más rápida, ordenada e interactiva.
+    </p>
+  </header>
+
+  <div class="container" id="mainContainer">
+
+    <div class="top-box">
+      <h2 id="tituloSwitch">Modo Difícil</h2>
+      <p id="descSwitch">
+        Activa para presentar los exámenes en versión de alta dificultad con medición de percentil exigente y ranking de alta competencia.
+      </p>
+
+      <!-- SWITCH MODO DIFÍCIL -->
+      <div class="switch-container">
+        <span class="switch-label">Práctica Normal</span>
+        <label class="switch">
+          <input type="checkbox" id="switchDificil" onchange="toggleModoDificil(this.checked)">
+          <span class="slider"></span>
+        </label>
+        <span class="switch-label" style="color: #0284c7;">Modo Difícil</span>
+      </div>
+
+      <div class="actions">
+        <a href="index.html" class="back-btn">← Volver al inicio</a>
+      </div>
+    </div>
+
+    <div class="grid">
+
+      <div class="card">
+        <div>
+          <div class="icon">📘</div>
+          <h3>Examen 1</h3>
+          <p>
+            Basado en el Documento 1. Incluye ejercicios de operaciones básicas,
+            series numéricas, porcentajes y lógica matemática inicial.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen1.html" data-hard="Hard/numerica-hard-1.html" href="data/numerica-examen1.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">📐</div>
+          <h3>Examen 2</h3>
+          <p>
+            Extraído del Documento 2. Enfocado en sucesiones, ecuaciones y resolución
+            de problemas algebraicos básicos.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen2.html" data-hard="Hard/numerica-hard-2.html" href="data/numerica-examen2.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🧮</div>
+          <h3>Examen 3</h3>
+          <p>
+            Basado en el Documento 3 (resuelto). Incluye procedimientos,
+            simplificación de expresiones y razonamiento numérico aplicado.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen3.html" data-hard="Hard/numerica-hard-3.html" href="data/numerica-examen3.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">📊</div>
+          <h3>Examen 4</h3>
+          <p>
+            Construido a partir del Documento 4. Contiene problemas aplicados,
+            porcentajes, áreas, perímetros y análisis lógico.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen4.html" data-hard="Hard/numerica-hard-4.html" href="data/numerica-examen4.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🔄</div>
+          <h3>Examen 5</h3>
+          <p>
+            Adaptado del Documento 5. Se enfoca en relaciones numéricas,
+            analogías y patrones lógicos.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen5.html" data-hard="Hard/numerica-hard-5.html" href="data/numerica-examen5.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">⚡</div>
+          <h3>Examen 6</h3>
+          <p>
+            Basado en el Documento 6 (DAT). Incluye patrones avanzados,
+            series complejas, fracciones y lógica rápida.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen6.html" data-hard="Hard/numerica-hard-6.html" href="data/numerica-examen6.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🎯</div>
+          <h3>Examen 7</h3>
+          <p>
+            Simulacro general basado en la combinación de todos los documentos.
+            Incluye mezcla completa de temas tipo examen real.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen7.html" data-hard="Hard/numerica-hard-7.html" href="data/numerica-examen7.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🧩</div>
+          <h3>Examen 8</h3>
+          <p>
+            Examen mixto balanceado. Integra contenidos de los documentos 1–4
+            para reforzar precisión y dominio general.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen8.html" data-hard="Hard/numerica-hard-8.html" href="data/numerica-examen8.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">💀</div>
+          <h3>Examen 9</h3>
+          <p>
+            Simulacro final nivel avanzado. Combina lógica, trampas y velocidad
+            basado en los documentos 5 y 6.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen9.html" data-hard="Hard/numerica-hard-9.html" href="data/numerica-examen9.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">➕</div>
+          <h3>Simulador de Sumas</h3>
+          <p>
+            Herramienta de práctica rápida enfocada en agilidad mental.
+            Permite entrenar velocidad y precisión en operaciones básicas.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-factorN.html" data-hard="Hard/factor-n-hard.html" href="data/numerica-factorN.html">Abrir simulador</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">📋</div>
+          <h3>Examen 10</h3>
+          <p>
+            Habilidad Numérica 10. Incluye tablas de datos, series numéricas,
+            operaciones, razonamiento lógico y problemas de análisis.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen10.html" data-hard="Hard/numerica-hard-10.html" href="data/numerica-examen10.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">💡</div>
+          <h3>Examen 11</h3>
+          <p>
+            Habilidad Numérica 11. Enfocado en el desarrollo de agilidad de cálculo,
+            propiedades numéricas avanzadas y lógica abstracta.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen11.html" data-hard="Hard/numerica-hard-11.html" href="data/numerica-examen11.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🔑</div>
+          <h3>Examen 12</h3>
+          <p>
+            Habilidad Numérica 12. Retos combinados de proporcionalidad directa,
+            inversa, regla de tres compleja y problemas analíticos de velocidad.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen12.html" data-hard="Hard/numerica-hard-12.html" href="data/numerica-examen12.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🌀</div>
+          <h3>Examen 13</h3>
+          <p>
+            Habilidad Numérica 13. Evaluaciones sistemáticas basadas en secuencias de
+            patrones espaciales y de razonamiento cuantitativo puro.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen13.html" data-hard="Hard/numerica-hard-13.html" href="data/numerica-examen13.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🎓</div>
+          <h3>Examen 14</h3>
+          <p>
+            Habilidad Numérica 14. Nivel avanzado global. Combina sistemas complejos,
+            lógica deductiva estricta y velocidad de resolución óptima.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen14.html" data-hard="Hard/numerica-hard-14.html" href="data/numerica-examen14.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🚀</div>
+          <h3>Examen 15</h3>
+          <p>
+            Habilidad Numérica 15. Contiene retos de optimización de operaciones aritméticas,
+            cálculo mental veloz y relaciones proporcionales cruzadas.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen15.html" data-hard="Hard/numerica-hard-15.html" href="data/numerica-examen15.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🔥</div>
+          <h3>Examen 16</h3>
+          <p>
+            Habilidad Numérica 16. Evaluación de simulación extrema. Plantea problemas de alta
+            complejidad algebraica, secuencias ocultas y agudeza analítica.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen16.html" data-hard="Hard/numerica-hard-16.html" href="data/numerica-examen16.html">Abrir examen</a>
+      </div>
+
+      <div class="card">
+        <div>
+          <div class="icon">🏆</div>
+          <h3>Examen 17</h3>
+          <p>
+            Habilidad Numérica 17. Examen integral avanzado diseñado para medir rendimiento
+            global y velocidad analítica.
+          </p>
+        </div>
+        <a class="btn-examen" data-normal="data/numerica-examen17.html" data-hard="Hard/numerica-hard-17.html" href="data/numerica-examen17.html">Abrir examen</a>
+      </div>
+
+    </div> 
+
+  </div> 
+
+  <footer>
+    Matemáticas • Exámenes digitales
+  </footer>
+
+  <script>
+    // Función para actualizar la interfaz visual (estilos oscuros y cambio de rutas)
+    window.actualizarInterfazDificil = function(activo) {
+      if (activo) {
+        document.body.classList.add('modo-dificil');
+        document.getElementById('tituloPrincipal').innerText = "🔥 Habilidad Numérica - Modo Difícil";
+        document.getElementById('subtituloPrincipal').innerText = "Modo de alta exigencia activado con medición de percentil estricta y alta competencia.";
+        document.getElementById('tituloSwitch').innerText = "Modo Difícil Activado";
+        document.getElementById('descSwitch').innerText = "Estás realizando las pruebas en su máxima dificultad (rutas Hard/).";
+      } else {
+        document.body.classList.remove('modo-dificil');
+        document.getElementById('tituloPrincipal').innerText = "🧠 Matemáticas";
+        document.getElementById('subtituloPrincipal').innerText = "Aquí están organizados mis exámenes digitales de habilidad numérica para practicar de forma más rápida, ordenada e interactiva.";
+        document.getElementById('tituloSwitch').innerText = "Modo Difícil";
+        document.getElementById('descSwitch').innerText = "Activa para presentar los exámenes en versión de alta dificultad con medición de percentil exigente y ranking de alta competencia.";
+      }
+
+      // Actualizar dinámicamente las rutas href de cada botón
+      const botones = document.querySelectorAll('.btn-examen');
+      botones.forEach(btn => {
+        const nuevaRuta = activo ? btn.getAttribute('data-hard') : btn.getAttribute('data-normal');
+        btn.setAttribute('href', nuevaRuta);
+      });
+    };
+
+    // Función que maneja el evento del switch y guarda el estado
+    window.toggleModoDificil = function(activo) {
+      localStorage.setItem('modoDificilMate', JSON.stringify(activo));
+      window.actualizarInterfazDificil(activo);
+    };
+    
+    // Restaurar estado guardado al cargar la página
+    document.addEventListener('DOMContentLoaded', () => {
+      const estadoGuardado = localStorage.getItem('modoDificilMate');
+      const activo = estadoGuardado ? JSON.parse(estadoGuardado) : false;
+      
+      const chk = document.getElementById('switchDificil');
+      if (chk) {
+        chk.checked = activo;
+      }
+      window.actualizarInterfazDificil(activo);
+    });
+  </script>
+
+</body>
+</html>
