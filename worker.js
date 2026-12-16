@@ -255,6 +255,20 @@ async function redeemCode(request, env, student) {
     throw error;
   }
 }
+async function checkFirebaseConnection(env) {
+  // Solo comprueba autenticación de servicio y permiso de lectura; no devuelve documentos.
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents`;
+  await fsRequest(env, base + ":runQuery", {
+    method: "POST",
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: "activationCodes" }],
+        limit: 1
+      }
+    })
+  });
+  return json({ ok: true, service: "MediGuia activation API", firestore: "connected" });
+}
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = [env.SITE_ORIGIN, env.ADMIN_ORIGIN].filter(Boolean);
@@ -269,6 +283,13 @@ export default {
     try {
       let response;
       if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
+      else if (url.pathname === "/health/firebase" && request.method === "GET") {
+        try { response = await checkFirebaseConnection(env); }
+        catch (error) {
+          // No exponer detalles internos de Google ni de la cuenta de servicio.
+          response = json({ ok: false, error: "No se pudo verificar la conexión con Firestore." }, 503);
+        }
+      }
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/codes" && request.method === "GET") { await authenticate(request, env, true); response = await listCodes(env); }
       else if (url.pathname === "/admin/codes/revoke" && request.method === "POST") response = await revokeCode(request, env, await authenticate(request, env, true));
