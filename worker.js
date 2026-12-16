@@ -267,7 +267,35 @@ async function checkFirebaseConnection(env) {
       }
     })
   });
-  return json({ ok: true, service: "MediGuia activation API", firestore: "connected" });
+  return json({ ok: true, service: "MediGuia activation API", firestore: "read_connected" });
+}
+async function checkFirestoreReadWrite(env) {
+  // Prueba aislada: crea, lee y elimina un documento temporal sin tocar datos de estudiantes.
+  const id = "check_" + crypto.randomUUID();
+  const path = docPath(env, "_systemChecks", id);
+  const marker = crypto.randomUUID();
+  let created = false;
+  try {
+    await fsRequest(env, path, {
+      method: "PATCH",
+      body: JSON.stringify({
+        fields: fsFields({
+          marker,
+          createdAt: { __timestamp: new Date().toISOString() },
+          purpose: "temporary_permission_check"
+        })
+      })
+    });
+    created = true;
+    const doc = await fsRequest(env, path);
+    const fields = fromFsFields(doc.fields);
+    if (fields.marker !== marker) throw new Error("La verificación de lectura no coincidió.");
+    await fsRequest(env, path, { method: "DELETE" });
+    created = false;
+    return json({ ok: true, firestore: "read_write_delete" });
+  } finally {
+    if (created) await fsRequest(env, path, { method: "DELETE" }).catch(() => {});
+  }
 }
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
@@ -284,10 +312,19 @@ export default {
       let response;
       if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
       else if (url.pathname === "/health/firebase" && request.method === "GET") {
+        await authenticate(request, env, true);
         try { response = await checkFirebaseConnection(env); }
         catch (error) {
           // No exponer detalles internos de Google ni de la cuenta de servicio.
           response = json({ ok: false, error: "No se pudo verificar la conexión con Firestore." }, 503);
+        }
+      }
+      else if (url.pathname === "/admin/diagnostics/firestore" && request.method === "POST") {
+        await authenticate(request, env, true);
+        try { response = await checkFirestoreReadWrite(env); }
+        catch (error) {
+          // No exponer detalles internos de Google ni de la cuenta de servicio.
+          response = json({ ok: false, error: "La prueba de lectura y escritura de Firestore falló." }, 503);
         }
       }
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
