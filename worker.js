@@ -70,8 +70,11 @@ function fsFields(data) {
   for (const [k, v] of Object.entries(data)) fields[k] = toFsValue(v);
   return fields;
 }
+function docName(env, collection, id) {
+  return `projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collection}/${encodeURIComponent(id)}`;
+}
 function docPath(env, collection, id) {
-  return `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents/${collection}/${encodeURIComponent(id)}`;
+  return `https://firestore.googleapis.com/v1/${docName(env, collection, id)}`;
 }
 async function accessToken(env) {
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
@@ -97,7 +100,7 @@ async function fsRequest(env, path, options = {}) {
   let body = {};
   if (raw) {
     try { body = JSON.parse(raw); }
-    catch { body = raw.split("\\n").filter(line => line.trim()).map(line => JSON.parse(line)); }
+    catch { body = raw.split("\n").filter(line => line.trim()).map(line => JSON.parse(line)); }
   }
   if (!response.ok) {
     const error = new Error(body.error?.message || "Error de Firestore.");
@@ -109,7 +112,7 @@ async function fsRequest(env, path, options = {}) {
 async function fsGet(env, collection, id, transaction) {
   const url = docPath(env, collection, id);
   if (transaction) {
-    const result = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:batchGet`, { method: "POST", body: JSON.stringify({ documents: [url], transaction }) });
+    const result = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:batchGet`, { method: "POST", body: JSON.stringify({ documents: [docName(env, collection, id)], transaction }) });
     return Array.isArray(result) ? result[0] : result;
   }
   return fsRequest(env, url);
@@ -192,7 +195,7 @@ async function redeemCode(request, env, student) {
   const tx = await fsRequest(env, base + ":beginTransaction", { method: "POST", body: JSON.stringify({ options: { readWrite: {} } }) });
   const transaction = tx.transaction;
   try {
-    const batch = await fsRequest(env, base + ":batchGet", { method: "POST", body: JSON.stringify({ documents: [docPath(env, "activationCodes", id), docPath(env, "memberships", student.uid)], transaction }) });
+    const batch = await fsRequest(env, base + ":batchGet", { method: "POST", body: JSON.stringify({ documents: [docName(env, "activationCodes", id), docName(env, "memberships", student.uid)], transaction }) });
     const codeDoc = batch.find(x => x.found?.name?.endsWith("/activationCodes/" + id))?.found;
     const memberDoc = batch.find(x => x.found?.name?.endsWith("/memberships/" + student.uid))?.found;
     if (!codeDoc) throw new Error("El código no existe.");
