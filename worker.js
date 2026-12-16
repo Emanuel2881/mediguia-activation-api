@@ -127,6 +127,11 @@ function auditWriteOperation(env, actor, action, details = {}, createdAt = new D
     currentDocument: { exists: false }
   };
 }
+function httpError(message, status = 400) {
+  const error = new Error(message);
+  error.status = status;
+  return error;
+}
 function requireJson(request) {
   if (!request.headers.get("content-type")?.toLowerCase().includes("application/json")) {
     const error = new Error("Se requiere contenido JSON."); error.status = 415; throw error;
@@ -213,15 +218,15 @@ async function redeemCode(request, env, student) {
     const batch = await fsRequest(env, base + ":batchGet", { method: "POST", body: JSON.stringify({ documents: [docName(env, "activationCodes", id), docName(env, "memberships", student.uid)], transaction }) });
     const codeDoc = batch.find(x => x.found?.name?.endsWith("/activationCodes/" + id))?.found;
     const memberDoc = batch.find(x => x.found?.name?.endsWith("/memberships/" + student.uid))?.found;
-    if (!codeDoc) throw new Error("El código no existe.");
+    if (!codeDoc) throw httpError("El código no existe.", 404);
     const codeData = fromFsFields(codeDoc.fields);
-    if (codeData.status !== "AVAILABLE") throw new Error("Este código ya fue utilizado o revocado.");
-    if (codeData.redeemUntil && new Date(codeData.redeemUntil) <= new Date()) throw new Error("El plazo para canjear este código terminó.");
+    if (codeData.status !== "AVAILABLE") throw httpError("Este código ya fue utilizado o revocado.", 409);
+    if (codeData.redeemUntil && new Date(codeData.redeemUntil) <= new Date()) throw httpError("El plazo para canjear este código terminó.", 410);
     const membership = memberDoc ? fromFsFields(memberDoc.fields) : {};
     const now = new Date();
     // Una membresía VIP activa es permanente y no puede degradarse con un código Premium.
     if (membership.plan === "VIP" && membership.status === "ACTIVE" && codeData.plan === "PREMIUM") {
-      throw new Error("Tu membresía VIP ya es permanente; este código Premium no puede reemplazarla.");
+      throw httpError("Tu membresía VIP ya es permanente; este código Premium no puede reemplazarla.", 409);
     }
     let expiresAt = null;
     if (codeData.plan === "PREMIUM") {
