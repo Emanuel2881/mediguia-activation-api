@@ -132,6 +132,10 @@ function requireJson(request) {
     const error = new Error("Se requiere contenido JSON."); error.status = 415; throw error;
   }
 }
+async function readJson(request) {
+  try { return await request.json(); }
+  catch { const error = new Error("El cuerpo JSON no es válido."); error.status = 400; throw error; }
+}
 function makeCode() {
   const bytes = crypto.getRandomValues(new Uint8Array(9));
   const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -156,9 +160,7 @@ async function authenticate(request, env, adminOnly = false) {
 }
 async function createCode(request, env, actor) {
   requireJson(request);
-  let body;
-  try { body = await request.json(); }
-  catch { const error = new Error("El cuerpo JSON no es válido."); error.status = 400; throw error; }
+  const body = await readJson(request);
   const plan = String(body.plan || "").toUpperCase();
   const days = Number(body.durationDays);
   if (!["PREMIUM", "VIP"].includes(plan)) return json({ error: "El plan debe ser PREMIUM o VIP." }, 400);
@@ -184,7 +186,7 @@ async function listCodes(env) {
 }
 async function revokeCode(request, env, actor) {
   requireJson(request);
-  const body = await request.json();
+  const body = await readJson(request);
   const id = String(body.id || "");
   if (!/^[a-f0-9]{64}$/.test(id)) return json({ error: "Código no válido." }, 400);
   const doc = await fsGet(env, "activationCodes", id);
@@ -200,7 +202,7 @@ async function revokeCode(request, env, actor) {
 }
 async function redeemCode(request, env, student) {
   requireJson(request);
-  const body = await request.json();
+  const body = await readJson(request);
   const code = cleanCode(body.code);
   if (!/^MG-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]$/.test(code)) return json({ error: "Revisa el formato del código." }, 400);
   const id = await hashCode(code);
@@ -237,10 +239,10 @@ async function redeemCode(request, env, student) {
       { update: { name: codeDoc.name, fields: fsFields(codeUpdate) }, updateMask: { fieldPaths: Object.keys(codeUpdate) }, currentDocument: { updateTime: codeDoc.updateTime } },
       memberDoc
         ? { update: { name: memberDoc.name, fields: fsFields(newMembership) }, updateMask: { fieldPaths: Object.keys(newMembership) }, currentDocument: { updateTime: memberDoc.updateTime } }
-        : { update: { name: docPath(env, "memberships", student.uid), fields: fsFields(newMembership) }, currentDocument: { exists: false } }
+        : { update: { name: docName(env, "memberships", student.uid), fields: fsFields(newMembership) }, currentDocument: { exists: false } }
     ];
     const auditId = crypto.randomUUID();
-    writes.push({ update: { name: docPath(env, "auditLogs", auditId), fields: fsFields({ actorUid: student.uid, actorEmail: student.email || "", action: "ACTIVATION_CODE_REDEEMED", details: { codeId: id, plan: codeData.plan }, createdAt: { __timestamp: now.toISOString() } }) }, currentDocument: { exists: false } });
+    writes.push({ update: { name: docName(env, "auditLogs", auditId), fields: fsFields({ actorUid: student.uid, actorEmail: student.email || "", action: "ACTIVATION_CODE_REDEEMED", details: { codeId: id, plan: codeData.plan }, createdAt: { __timestamp: now.toISOString() } }) }, currentDocument: { exists: false } });
     await fsRequest(env, base + ":commit", { method: "POST", body: JSON.stringify({ writes, transaction }) });
     return json({ ok: true, plan: codeData.plan, expiresAt, message: codeData.plan === "VIP" ? "Acceso VIP activado permanentemente." : "Membresía Premium activada." });
   } catch (error) {
