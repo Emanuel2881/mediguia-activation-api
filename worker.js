@@ -183,6 +183,42 @@ async function createCode(request, env, actor) {
   await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
   return json({ code, plan, durationDays: data.durationDays, redeemUntil: expiresAt?.toISOString() || null, message: "Guarda este código: no volverá a mostrarse completo." }, 201);
 }
+async function listStudents(env, actor) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const queryCollection = async collectionId => {
+    const rows = await fsRequest(env, base, {
+      method: "POST",
+      body: JSON.stringify({ structuredQuery: { from: [{ collectionId }], limit: 500 } })
+    });
+    return (rows || []).filter(row => row.document).map(row => ({
+      id: row.document.name.split("/").pop(),
+      data: fromFsFields(row.document.fields || {})
+    }));
+  };
+  const [users, memberships] = await Promise.all([
+    queryCollection("users"),
+    queryCollection("memberships")
+  ]);
+  const membershipByUid = new Map(memberships.map(item => [item.id, item.data]));
+  const students = users.map(({ id, data }) => {
+    const membership = membershipByUid.get(id) || {};
+    return {
+      uid: id,
+      name: String(data.displayName || data.name || "").slice(0, 120),
+      email: String(data.email || "").slice(0, 254),
+      accountStatus: String(data.accountStatus || "ACTIVE").slice(0, 40),
+      plan: String(membership.plan || "FREE").slice(0, 20),
+      membershipStatus: String(membership.status || "—").slice(0, 40),
+      expiresAt: membership.expiresAt || null
+    };
+  }).sort((a, b) => (a.name || a.email || a.uid).localeCompare(b.name || b.email || b.uid, "es"));
+  const now = new Date().toISOString();
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, {
+    method: "POST",
+    body: JSON.stringify({ writes: [auditWriteOperation(env, actor, "ADMIN_STUDENTS_LISTED", { count: students.length }, now)] })
+  });
+  return json({ ok: true, students, count: students.length, limited: users.length >= 500 || memberships.length >= 500 });
+}
 async function listCodes(env) {
   const query = { structuredQuery: { from: [{ collectionId: "activationCodes" }], orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }], limit: 100 } };
   const rows = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`, { method: "POST", body: JSON.stringify(query) });
@@ -325,6 +361,13 @@ export default {
         catch (error) {
           // No exponer detalles internos de Google ni de la cuenta de servicio.
           response = json({ ok: false, error: "La prueba de lectura y escritura de Firestore falló." }, 503);
+        }
+      }
+      else if (url.pathname === "/admin/students" && request.method === "GET") {
+        const actor = await authenticate(request, env, true);
+        try { response = await listStudents(env, actor); }
+        catch (error) {
+          response = json({ ok: false, error: "No se pudieron consultar las cuentas de estudiantes en Firestore." }, 503);
         }
       }
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
