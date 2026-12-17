@@ -505,6 +505,125 @@ async function checkFirestoreReadWrite(env) {
     if (created) await fsRequest(env, path, { method: "DELETE" }).catch(() => {});
   }
 }
+
+function safeContentPath(value) {
+  const path = String(value || "").replace(/^\/+/, "");
+  if (!path || path.length > 240 || path.includes("\\") || path.split("/").some(p => !p || p === "." || p === "..") || !/^[A-Za-z0-9._/-]+$/.test(path)) throw httpError("Ruta de contenido no válida.", 400);
+  return path;
+}
+function freeContentAllowed(path) {
+  return ["biologia.html","quimica.html","verbal.html","numerica.html"].includes(path) ||
+    /^data\/(bio|quimica|verbal|numerica)-examen[1-3]\.html$/.test(path) ||
+    ["party/party-timer.js","party/party-resultados.js","party/firebase-config.js","eval/eval-bots.js"].includes(path);
+}
+async function contentKey(env) {
+  const raw = await crypto.subtle.digest("SHA-256", encoder.encode(String(env.FIREBASE_SERVICE_ACCOUNT_JSON || "")));
+  return crypto.subtle.importKey("raw", raw, {name:"HMAC",hash:"SHA-256"}, false, ["sign","verify"]);
+}
+async function signContent(env, payload) {
+  const body = b64urlText(JSON.stringify(payload));
+  const sig = await crypto.subtle.sign("HMAC", await contentKey(env), encoder.encode(body));
+  return body + "." + b64urlBytes(new Uint8Array(sig));
+}
+async function verifyContent(env, token) {
+  const parts = String(token || "").split(".");
+  if (parts.length !== 2) throw httpError("La sesión de contenido no es válida.",401);
+  const ok = await crypto.subtle.verify("HMAC", await contentKey(env), decodeB64url(parts[1]), encoder.encode(parts[0]));
+  if (!ok) throw httpError("La sesión de contenido no es válida.",401);
+  let p;
+  try { p = JSON.parse(new TextDecoder().decode(decodeB64url(parts[0]))); } catch { throw httpError("La sesión de contenido no es válida.",401); }
+  if (!p.uid || !p.exp || p.exp <= Math.floor(Date.now()/1000) || !validDeviceId(p.deviceId)) throw httpError("La sesión venció. Vuelve a MediGuía para entrar.",401);
+  return p;
+}
+async function resolveContentAccess(env, uid, role, deviceId, path) {
+  let user = {}, membership = {};
+  try { user = fromFsFields((await fsGet(env,"users",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
+  try { membership = fromFsFields((await fsGet(env,"memberships",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
+  if (String(user.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("La cuenta no está activa.",403);
+  const admin = ["OWNER","CO-OWNER"].includes(role);
+  const authorized = admin || (validDeviceId(deviceId) && user.authorizedDeviceId === deviceId);
+  const pending = !admin && !authorized && user.deviceChangeRequest?.status === "PENDING" && user.deviceChangeRequest?.deviceId === deviceId;
+  if (!authorized && !pending) throw httpError("Este dispositivo no está autorizado.",403);
+  const plan = String(membership.plan || "FREE").toUpperCase();
+  const expiry = membership.expiresAt ? new Date(membership.expiresAt) : null;
+  const expired = plan !== "VIP" && expiry && Number.isFinite(expiry.getTime()) && expiry <= new Date();
+  const active = membership.status === "ACTIVE" && !expired && ["PREMIUM","VIP"].includes(plan);
+  const effective = admin ? "VIP" : (authorized && active ? plan : "FREE");
+  if (effective === "FREE" && !freeContentAllowed(path)) throw httpError("Este contenido requiere una membresía Premium o VIP.",403);
+  return effective;
+}
+function readContentCookie(request) {
+  const m = (request.headers.get("cookie") || "").match(/(?:^|;\s*)mg_content=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : "";
+}
+function contentMime(path) {
+  const ext = path.split(".").pop().toLowerCase();
+  return ({html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",mjs:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",json:"application/json; charset=utf-8",svg:"image/svg+xml",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",woff:"font/woff",woff2:"font/woff2"})[ext] || "application/octet-stream";
+}
+async function createContentTicket(request, env, student) {
+  requireJson(request);
+  const body = await readJson(request);
+  const deviceId = String(body.deviceId || "");
+  const path = safeContentPath(body.path || "biologia.html");
+  if (!validDeviceId(deviceId)) throw httpError("No se pudo verificar este dispositivo.",403);
+  await resolveContentAccess(env,student.uid,student.role,deviceId,path);
+  const ticket = await signContent(env,{uid:student.uid,role:student.role,deviceId,path,exp:Math.floor(Date.now()/1000)+60});
+  return json({ok:true,url:new URL("/content-start?ticket="+encodeURIComponent(ticket),request.url).toString()});
+}
+async function startContentSession(request, env) {
+  const url = new URL(request.url);
+  const ticket = await verifyContent(env,url.searchParams.get("ticket"));
+  const path = safeContentPath(ticket.path);
+  await resolveContentAccess(env,ticket.uid,ticket.role,ticket.deviceId,path);
+  const session = await signContent(env,{uid:ticket.uid,role:ticket.role,deviceId:ticket.deviceId,exp:Math.floor(Date.now()/1000)+900});
+  const target = new URL("/content/examenes/"+path.split("/").map(encodeURIComponent).join("/"),url.origin);
+  return new Response(null,{status:302,headers:{
+    "location":target.toString(),
+    "set-cookie":"mg_content="+encodeURIComponent(session)+"; HttpOnly; Secure; SameSite=Lax; Path=/content; Max-Age=900",
+    "cache-control":"no-store"
+  }});
+}
+async function serveProtectedContent(request, env) {
+  const prefix="/content/examenes/";
+  const path=safeContentPath(decodeURIComponent(new URL(request.url).pathname.slice(prefix.length)));
+  const session=await verifyContent(env,readContentCookie(request));
+  await resolveContentAccess(env,session.uid,session.role,session.deviceId,path);
+  const object=await env.EXAMS_BUCKET.get("examenes/"+path);
+  if(!object) return json({error:"El contenido solicitado no existe."},404);
+  const headers=new Headers({
+    "content-type":object.httpMetadata?.contentType || contentMime(path),
+    "cache-control":"private, no-store, max-age=0",
+    "x-content-type-options":"nosniff",
+    "referrer-policy":"same-origin",
+    "vary":"Cookie"
+  });
+  if(path.endsWith(".html")) headers.set("content-security-policy","frame-ancestors 'self'");
+  return new Response(object.body,{status:200,headers});
+}
+async function migrateExamsBatch(request, env) {
+  if(!env.EXAMS_BUCKET) throw httpError("El bucket R2 no está vinculado al Worker.",503);
+  const url=new URL(request.url);
+  const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset") || 0)));
+  const treeResponse=await fetch("https://api.github.com/repos/Emanuel2881/Ex-menes-virtuales/git/trees/main?recursive=1",{headers:{"accept":"application/vnd.github+json","user-agent":"MediGuia-R2-migration"}});
+  if(!treeResponse.ok) throw httpError("No se pudo consultar el repositorio de exámenes.",502);
+  const tree=await treeResponse.json();
+  if(tree.truncated) throw httpError("El inventario del repositorio está incompleto; se canceló la migración.",502);
+  const files=(tree.tree || []).filter(x=>x.type==="blob" && !x.path.startsWith("respaldo/"));
+  if(files.length!==126) throw httpError("El inventario cambió: se esperaban 126 archivos. No se modificó el repositorio.",409);
+  const batch=files.slice(offset,offset+10);
+  let copied=0;
+  for(const file of batch) {
+    const raw=await fetch("https://raw.githubusercontent.com/Emanuel2881/Ex-menes-virtuales/main/"+file.path.split("/").map(encodeURIComponent).join("/"));
+    if(!raw.ok) throw httpError("No se pudo descargar "+file.path+" desde GitHub.",502);
+    const bytes=await raw.arrayBuffer(), type=contentMime(file.path);
+    await env.EXAMS_BUCKET.put("examenes/"+file.path,bytes,{httpMetadata:{contentType:type,cacheControl:"private, no-store"},customMetadata:{source:"Emanuel2881/Ex-menes-virtuales",sourcePath:file.path}});
+    await env.EXAMS_BUCKET.put("respaldo/examenes/"+file.path,bytes,{httpMetadata:{contentType:type,cacheControl:"private, no-store"},customMetadata:{source:"Emanuel2881/Ex-menes-virtuales",sourcePath:file.path,backup:"true"}});
+    copied++;
+  }
+  const next=offset+copied;
+  return json({ok:true,copied,total:files.length,nextOffset:next<files.length?next:null,message:next<files.length?"Lote guardado. Continúa con el siguiente offset.":"Migración y respaldo completados."});
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = [env.SITE_ORIGIN, env.ADMIN_ORIGIN].filter(Boolean);
@@ -535,6 +654,10 @@ export default {
           response = json({ ok: false, error: "La prueba de lectura y escritura de Firestore falló." }, 503);
         }
       }
+      else if (url.pathname === "/admin/migrate-exams" && request.method === "POST") response = await migrateExamsBatch(request, env);
+      else if (url.pathname === "/content-ticket" && request.method === "POST") response = await createContentTicket(request, env, await authenticate(request, env, false));
+      else if (url.pathname === "/content-start" && request.method === "GET") response = await startContentSession(request, env);
+      else if (url.pathname.startsWith("/content/examenes/") && request.method === "GET") response = await serveProtectedContent(request, env);
       else if (url.pathname === "/admin/memberships/set-free" && request.method === "POST") response = await setStudentFree(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/devices/approve" && request.method === "POST") response = await approveDeviceChange(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/devices/reset" && request.method === "POST") response = await resetStudentDevice(request, env, await authenticate(request, env, true));
