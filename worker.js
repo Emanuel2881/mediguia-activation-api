@@ -219,7 +219,8 @@ async function acceptCoOwnerInvitation(request, env, actor) {
   const nextClaims = { ...previousClaims, role: "CO-OWNER" };
   await setAuthCustomClaims(env, actor.uid, nextClaims);
   const now = new Date().toISOString();
-  const displayName = String(body.displayName || actor.displayName || (actor.email || "").split("@")[0] || "Co-owner").trim().replace(/\\s+/g, " ").slice(0, 120);\n  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "", displayName };
+  const displayName = String(body.displayName || actor.displayName || (actor.email || "").split("@")[0] || "Co-owner").trim().replace(/\s+/g, " ").slice(0, 120);
+  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "", displayName };
   if (userDoc) {
     const writes = [
       { update: { name: userDoc.name, fields: fsFields(userFields) }, updateMask: { fieldPaths: Object.keys(userFields) }, currentDocument: { updateTime: userDoc.updateTime } },
