@@ -786,6 +786,45 @@ async function startContentSession(request, env) {
     "cache-control":"no-store"
   }});
 }
+function premiumRequiredPage(request) {
+  const site = "https://docmichi2026.github.io/mediguia/";
+  const html = `<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f7ff">
+<title>Contenido premium · MediGuía</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px;display:grid;place-items:center;background:radial-gradient(circle at 15% 10%,#e4edff 0,transparent 36%),linear-gradient(145deg,#f7f9ff,#eef3fb);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20304a}
+main{width:min(100%,520px);padding:34px 28px 30px;background:#fff;border:1px solid #e4eaf4;border-radius:26px;box-shadow:0 22px 65px rgba(38,65,110,.12);text-align:center}
+.brand{font-size:14px;font-weight:800;letter-spacing:.12em;color:#5574ad;text-transform:uppercase}
+.mascot{width:88px;height:88px;margin:22px auto 18px;border-radius:28px;background:#edf3ff;display:grid;place-items:center;font-size:48px}
+.tag{display:inline-block;padding:7px 12px;border-radius:999px;background:#fff4d9;color:#93651b;font-size:12px;font-weight:800;letter-spacing:.06em}
+h1{margin:16px 0 10px;font-size:clamp(25px,6vw,32px);line-height:1.15;color:#203b67}
+p{margin:0 auto;color:#64748b;line-height:1.65;font-size:15px;max-width:390px}
+.plans{margin:22px 0;padding:15px;border-radius:16px;background:#f5f8ff;color:#334b70;font-size:14px;line-height:1.6}
+.actions{display:grid;gap:10px;margin-top:22px}
+a{display:block;text-decoration:none;padding:14px 18px;border-radius:13px;font-weight:750;font-size:14px}
+.primary{background:#315da8;color:#fff;box-shadow:0 8px 18px rgba(49,93,168,.2)}
+.secondary{background:#f0f4fa;color:#405675}
+small{display:block;margin-top:20px;color:#94a3b8;font-size:12px}
+</style>
+</head>
+<body><main>
+<div class="brand">MediGuía</div>
+<div class="mascot" role="img" aria-label="DocMichi">🐱‍⚕️</div>
+<span class="tag">CONTENIDO PREMIUM</span>
+<h1>¡Este examen está reservado!</h1>
+<p>Este contenido no forma parte de los simuladores gratuitos. Para acceder a él necesitas una membresía <strong>PLATINO</strong> o <strong>VIP</strong>.</p>
+<div class="plans"><strong>¿Quieres seguir estudiando?</strong><br>Regresa a los simuladores gratuitos o revisa las opciones de tu cuenta.</div>
+<div class="actions">
+<a class="primary" href="${site}">Volver a MediGuía</a>
+<a class="secondary" href="${site}cuenta.html">Ir a mi cuenta</a>
+</div>
+<small>DocMichi te acompaña en tu preparación. 💙</small>
+</main></body></html>`;
+  return new Response(html, {status:403,headers:{"content-type":"text/html; charset=utf-8","cache-control":"no-store","x-content-type-options":"nosniff","referrer-policy":"no-referrer"}});
+}
 async function serveProtectedContent(request, env) {
   const prefix="/content/examenes/";
   const path=safeContentPath(decodeURIComponent(new URL(request.url).pathname.slice(prefix.length)));
@@ -903,6 +942,11 @@ export default {
       return new Response(response.body, { status: response.status, headers });
     } catch (error) {
       const status = error.status || (error.message?.includes("Inicia sesión") || error.message?.includes("Sesión de Firebase") || error.message?.includes("Token inválido") || error.message?.includes("Firma") ? 401 : 500);
+      const requestedPath = new URL(request.url).pathname;
+      if (request.method === "GET" && requestedPath.startsWith("/content/examenes/") && status === 403 &&
+          /requiere una cuenta con membresía PLATINO o VIP|requiere una membresía Premium o VIP/.test(error.message || "")) {
+        return premiumRequiredPage(request);
+      }
       const failure = json({ error: error.message || "Error interno." }, status);
       const headers = new Headers(failure.headers);
       for (const [k, v] of Object.entries(cors)) headers.set(k, v);
