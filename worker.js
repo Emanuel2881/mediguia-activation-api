@@ -261,6 +261,39 @@ async function listStudents(env, actor) {
   });
   return json({ ok: true, students, count: students.length, limited: users.length >= 500 || memberships.length >= 500 });
 }
+
+async function setStudentFree(request, env, actor) {
+  requireJson(request);
+  const body = await readJson(request);
+  const uid = String(body.uid || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw httpError("Cuenta de estudiante no válida.", 400);
+  if (uid === actor.uid) throw httpError("No puedes modificar tu propia membresía desde esta función.", 403);
+  const userDoc = await fsGet(env, "users", uid);
+  const userData = fromFsFields(userDoc.fields || {});
+  const memberDoc = await fsGet(env, "memberships", uid).catch(error => {
+    if (error.status === 404) return null;
+    throw error;
+  });
+  const now = new Date().toISOString();
+  const current = memberDoc ? fromFsFields(memberDoc.fields || {}) : {};
+  const next = {
+    ...current,
+    plan: "FREE",
+    status: "INACTIVE",
+    expiresAt: null,
+    updatedAt: { __timestamp: now },
+    source: "ADMIN_RESET"
+  };
+  const writes = [
+    memberDoc
+      ? { update: { name: memberDoc.name, fields: fsFields(next) }, updateMask: { fieldPaths: Object.keys(next) }, currentDocument: { updateTime: memberDoc.updateTime } }
+      : { update: { name: docName(env, "memberships", uid), fields: fsFields(next) }, currentDocument: { exists: false } },
+    auditWriteOperation(env, actor, "ADMIN_MEMBERSHIP_RESET_FREE", { targetUid: uid, targetEmail: String(userData.email || "") }, now)
+  ];
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+  return json({ ok: true, uid, plan: "FREE", status: "INACTIVE", expiresAt: null, message: "La membresía se cambió a FREE." });
+}
+
 async function listCodes(env) {
   const query = { structuredQuery: { from: [{ collectionId: "activationCodes" }], orderBy: [{ field: { fieldPath: "createdAt" }, direction: "DESCENDING" }], limit: 100 } };
   const rows = await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`, { method: "POST", body: JSON.stringify(query) });
@@ -405,6 +438,7 @@ export default {
           response = json({ ok: false, error: "La prueba de lectura y escritura de Firestore falló." }, 503);
         }
       }
+      else if (url.pathname === "/admin/memberships/set-free" && request.method === "POST") response = await setStudentFree(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/students" && request.method === "GET") {
         const actor = await authenticate(request, env, true);
         try { response = await listStudents(env, actor); }
