@@ -203,55 +203,71 @@ async function revokeCoOwnerInvitation(env, actor, id) {
   return json({ ok: true });
 }
 async function acceptCoOwnerInvitation(request, env, actor) {
-  requireJson(request);
-  const body = await readJson(request);
-  const token = String(body.token || "");
-  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) throw httpError("El enlace de invitación no es válido.", 400);
-  if (!actor.emailVerified) throw httpError("Primero debes verificar tu correo electrónico y volver a iniciar sesión.", 403);
-  if (actor.role === "OWNER" || actor.role === "CO-OWNER") throw httpError("Esta cuenta ya tiene permisos administrativos.", 409);
-  const id = await sha256TextHex(token);
-  const invitation = await fsGet(env, "coOwnerInvitations", id);
-  const invitationData = fromFsFields(invitation.fields || {});
-  if (invitationData.status !== "ACTIVE") throw httpError("Esta invitación ya fue utilizada o revocada.", 409);
-  if (!invitationData.expiresAt || new Date(invitationData.expiresAt) <= new Date()) throw httpError("La invitación venció. Solicita un enlace nuevo.", 410);
-  const userDoc = await fsGet(env, "users", actor.uid).catch(error => { if (error.status === 404) return null; throw error; });
-  if (userDoc) {
-    const existingUser = fromFsFields(userDoc.fields || {});
-    if (String(existingUser.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("La cuenta no está activa y no puede recibir permisos administrativos.", 403);
-  }
-  if (invitationData.role !== "CO-OWNER") throw httpError("El enlace no corresponde a una invitación CO-OWNER.", 400);
-  const previousClaims = await getAuthCustomClaims(env, actor.uid);
-  const nextClaims = { ...previousClaims, role: "CO-OWNER" };
-  await setAuthCustomClaims(env, actor.uid, nextClaims);
-  const now = new Date().toISOString();
-  const displayName = String(body.displayName || actor.displayName || (actor.email || "").split("@")[0] || "Co-owner").trim().replace(/\s+/g, " ").slice(0, 120);
-  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "", displayName };
-  if (userDoc) {
-    const writes = [
-      { update: { name: userDoc.name, fields: fsFields(userFields) }, updateMask: { fieldPaths: Object.keys(userFields) }, currentDocument: { updateTime: userDoc.updateTime } },
-      { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
-      auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
-    ];
+  let stage = "validar los datos de la invitación";
+  try {
+    requireJson(request);
+    const body = await readJson(request);
+    const token = String(body.token || "");
+    if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) throw httpError("El enlace de invitación no es válido.", 400);
+    if (!actor.emailVerified) throw httpError("Primero debes verificar tu correo electrónico y volver a iniciar sesión.", 403);
+    if (actor.role === "OWNER" || actor.role === "CO-OWNER") throw httpError("Esta cuenta ya tiene permisos administrativos.", 409);
+
+    stage = "consultar la invitación en Firestore";
+    const id = await sha256TextHex(token);
+    const invitation = await fsGet(env, "coOwnerInvitations", id);
+    const invitationData = fromFsFields(invitation.fields || {});
+    if (invitationData.status !== "ACTIVE") throw httpError("Esta invitación ya fue utilizada o revocada.", 409);
+    if (!invitationData.expiresAt || new Date(invitationData.expiresAt) <= new Date()) throw httpError("La invitación venció. Solicita un enlace nuevo.", 410);
+
+    stage = "consultar la cuenta en Firestore";
+    const userDoc = await fsGet(env, "users", actor.uid).catch(error => { if (error.status === 404) return null; throw error; });
+    if (userDoc) {
+      const existingUser = fromFsFields(userDoc.fields || {});
+      if (String(existingUser.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("La cuenta no está activa y no puede recibir permisos administrativos.", 403);
+    }
+    if (invitationData.role !== "CO-OWNER") throw httpError("El enlace no corresponde a una invitación CO-OWNER.", 400);
+
+    stage = "consultar los permisos actuales de Firebase Authentication";
+    const previousClaims = await getAuthCustomClaims(env, actor.uid);
+    const nextClaims = { ...previousClaims, role: "CO-OWNER" };
+
+    stage = "asignar el rol CO-OWNER en Firebase Authentication";
+    await setAuthCustomClaims(env, actor.uid, nextClaims);
+
+    const now = new Date().toISOString();
+    const displayName = String(body.displayName || actor.displayName || (actor.email || "").split("@")[0] || "Co-owner").trim().replace(/\\s+/g, " ").slice(0, 120);
+    const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "", displayName };
+    let writes;
+    if (userDoc) {
+      writes = [
+        { update: { name: userDoc.name, fields: fsFields(userFields) }, updateMask: { fieldPaths: Object.keys(userFields) }, currentDocument: { updateTime: userDoc.updateTime } },
+        { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
+        auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
+      ];
+    } else {
+      writes = [
+        { update: { name: docName(env, "users", actor.uid), fields: fsFields({ ...userFields, accountStatus: "ACTIVE", displayName: actor.email || "Co-owner" }) }, currentDocument: { exists: false } },
+        { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
+        auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
+      ];
+    }
+
+    stage = "guardar la aceptación y el registro administrativo en Firestore";
     try {
       await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
     } catch (error) {
-      await setAuthCustomClaims(env, actor.uid, previousClaims).catch(() => {});
+      await setAuthCustomClaims(env, actor.uid, previousClaims).catch(rollbackError => {
+        console.error("COOWNER_ROLE_ROLLBACK_FAILURE", rollbackError.status || 500, rollbackError.message || "");
+      });
       throw error;
     }
-  } else {
-    const writes = [
-      { update: { name: docName(env, "users", actor.uid), fields: fsFields({ ...userFields, accountStatus: "ACTIVE", displayName: actor.email || "Co-owner" }) }, currentDocument: { exists: false } },
-      { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
-      auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
-    ];
-    try {
-      await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
-    } catch (error) {
-      await setAuthCustomClaims(env, actor.uid, previousClaims).catch(() => {});
-      throw error;
-    }
+
+    return json({ ok: true, role: "CO-OWNER", message: "Invitación aceptada. Cierra sesión e inicia sesión nuevamente para actualizar tus permisos." });
+  } catch (error) {
+    console.error("COOWNER_ACCEPT_FAILURE", stage, error.status || 500, error.message || "");
+    if (error.status && error.status < 500) throw error;
+    throw httpError(`No se pudo completar la aceptación: ${stage}.`, error.status || 500);
   }
-  return json({ ok: true, role: "CO-OWNER", message: "Invitación aceptada. Cierra sesión e inicia sesión nuevamente para actualizar tus permisos." });
 }
 async function revokeCoOwner(env, actor, uid) {
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(uid || ""))) throw httpError("La cuenta indicada no es válida.", 400);
@@ -862,7 +878,16 @@ export default {
           response = json({ ok: false, error: "No se pudo verificar la conexión con Firestore." }, 503);
         }
       }
-      else if (url.pathname === "/coowners/accept" && request.method === "POST") response = await acceptCoOwnerInvitation(request, env, await authenticate(request, env, false));
+      else if (url.pathname === "/coowners/accept" && request.method === "POST") {
+        let actor;
+        try {
+          actor = await authenticate(request, env, false);
+        } catch (error) {
+          console.error("COOWNER_AUTHENTICATION_FAILURE", error.status || 500, error.message || "");
+          throw httpError("No se pudo validar la sesión de Firebase para aceptar la invitación.", error.status || 500);
+        }
+        response = await acceptCoOwnerInvitation(request, env, actor);
+      }
       else if (url.pathname === "/admin/coowners" && request.method === "GET") { const actor = await authenticate(request, env, true); ownerOnly(actor); response = await listCoOwners(env); }
       else if (url.pathname === "/admin/coowners/invitations" && request.method === "POST") { const actor = await authenticate(request, env, true); ownerOnly(actor); response = await createCoOwnerInvitation(env, actor); }
       else if (url.pathname === "/admin/coowners/invitations/revoke" && request.method === "POST") { const actor = await authenticate(request, env, true); ownerOnly(actor); const body = await readJson(request); response = await revokeCoOwnerInvitation(env, actor, body.id); }
