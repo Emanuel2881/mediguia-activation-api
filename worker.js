@@ -134,7 +134,7 @@ async function authAdminRequest(env, method, body) {
   return result;
 }
 async function getAuthCustomClaims(env, uid) {
-  const result = await authAdminRequest(env, "accounts:lookup", { localIds: [uid] });
+  const result = await authAdminRequest(env, "accounts:lookup", { localId: [uid] });
   const raw = result.users?.[0]?.customAttributes || "{}";
   try { return JSON.parse(raw); } catch { throw new Error("Los permisos actuales de la cuenta no tienen un formato válido."); }
 }
