@@ -701,6 +701,7 @@ async function resolveContentAccess(env, uid, role, deviceId, path) {
   try { user = fromFsFields((await fsGet(env,"users",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
   try { membership = fromFsFields((await fsGet(env,"memberships",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
   if (String(user.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("La cuenta no está activa.",403);
+  if (role === "CO-OWNER" && user.adminRole !== "CO-OWNER") throw httpError("Los permisos de CO-OWNER ya no están activos.",403);
   const admin = ["OWNER","CO-OWNER"].includes(role);
   const authorized = admin || (validDeviceId(deviceId) && user.authorizedDeviceId === deviceId);
   const pending = !admin && !authorized && user.deviceChangeRequest?.status === "PENDING" && user.deviceChangeRequest?.deviceId === deviceId;
