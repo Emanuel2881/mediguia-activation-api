@@ -186,6 +186,25 @@ async function registerStudent(request, env, student) {
   await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [write] }) });
   return json({ ok: true, uid: student.uid, message: "Cuenta registrada correctamente." }, existing ? 200 : 201);
 }
+
+async function getMyAccount(env, student) {
+  let userData = {};
+  let membershipData = {};
+  try { userData = fromFsFields((await fsGet(env, "users", student.uid)).fields || {}); }
+  catch (error) { if (error.status !== 404) throw error; }
+  try { membershipData = fromFsFields((await fsGet(env, "memberships", student.uid)).fields || {}); }
+  catch (error) { if (error.status !== 404) throw error; }
+  return json({
+    ok: true,
+    accountStatus: String(userData.accountStatus || "ACTIVE"),
+    membership: {
+      plan: String(membershipData.plan || "FREE"),
+      status: String(membershipData.status || "INACTIVE"),
+      expiresAt: membershipData.expiresAt || null
+    }
+  });
+}
+
 async function createCode(request, env, actor) {
   requireJson(request);
   const body = await readJson(request);
@@ -394,6 +413,7 @@ export default {
         }
       }
       else if (url.pathname === "/users/register" && request.method === "POST") response = await registerStudent(request, env, await authenticate(request, env, false));
+      else if (url.pathname === "/me" && request.method === "GET") response = await getMyAccount(env, await authenticate(request, env, false));
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/codes" && request.method === "GET") { await authenticate(request, env, true); response = await listCodes(env); }
       else if (url.pathname === "/admin/codes/revoke" && request.method === "POST") response = await revokeCode(request, env, await authenticate(request, env, true));
