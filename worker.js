@@ -797,8 +797,9 @@ function premiumRequiredPage(request) {
 <style>
 *{box-sizing:border-box}body{margin:0;min-height:100vh;padding:28px 18px;display:grid;place-items:center;background:radial-gradient(circle at 15% 10%,#e4edff 0,transparent 36%),linear-gradient(145deg,#f7f9ff,#eef3fb);font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#20304a}
 main{width:min(100%,520px);padding:34px 28px 30px;background:#fff;border:1px solid #e4eaf4;border-radius:26px;box-shadow:0 22px 65px rgba(38,65,110,.12);text-align:center}
+.banner{display:block;width:100%;max-height:150px;object-fit:cover;border-radius:16px;margin:0 auto 20px}
 .brand{font-size:14px;font-weight:800;letter-spacing:.12em;color:#5574ad;text-transform:uppercase}
-.mascot{width:88px;height:88px;margin:22px auto 18px;border-radius:28px;background:#edf3ff;display:grid;place-items:center;font-size:48px}
+.mascot{display:block;width:104px;height:104px;margin:8px auto 18px;object-fit:contain;border-radius:24px;background:#edf3ff}
 .tag{display:inline-block;padding:7px 12px;border-radius:999px;background:#fff4d9;color:#93651b;font-size:12px;font-weight:800;letter-spacing:.06em}
 h1{margin:16px 0 10px;font-size:clamp(25px,6vw,32px);line-height:1.15;color:#203b67}
 p{margin:0 auto;color:#64748b;line-height:1.65;font-size:15px;max-width:390px}
@@ -811,8 +812,9 @@ small{display:block;margin-top:20px;color:#94a3b8;font-size:12px}
 </style>
 </head>
 <body><main>
+<img class="banner" src="https://files.catbox.moe/ut6xor.png" alt="Banner de MediGuía">
 <div class="brand">MediGuía</div>
-<div class="mascot" role="img" aria-label="DocMichi">🐱‍⚕️</div>
+<img class="mascot" src="https://files.catbox.moe/by13ss.png" alt="DocMichi, mascota de MediGuía">
 <span class="tag">CONTENIDO PREMIUM</span>
 <h1>¡Este examen está reservado!</h1>
 <p>Este contenido no forma parte de los simuladores gratuitos. Para acceder a él necesitas una membresía <strong>PLATINO</strong> o <strong>VIP</strong>.</p>
