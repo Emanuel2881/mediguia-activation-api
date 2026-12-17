@@ -163,6 +163,29 @@ async function authenticate(request, env, adminOnly = false) {
   }
   return actor;
 }
+async function registerStudent(request, env, student) {
+  requireJson(request);
+  const body = await readJson(request);
+  const displayName = String(body.displayName || "").trim().replace(/\\s+/g, " ").slice(0, 120);
+  if (displayName.length < 2) return json({ error: "Escribe tu nombre para completar el registro." }, 400);
+  const now = new Date().toISOString();
+  const name = docPath(env, "users", student.uid);
+  let existing = null;
+  try {
+    existing = await fsGet(env, "users", student.uid);
+  } catch (error) {
+    if (error.status !== 404) throw error;
+  }
+  const current = existing ? fromFsFields(existing.fields) : {};
+  const data = existing
+    ? { ...current, displayName, email: student.email || current.email || "", updatedAt: { __timestamp: now } }
+    : { displayName, email: student.email || "", accountStatus: "ACTIVE", registeredAt: { __timestamp: now }, updatedAt: { __timestamp: now } };
+  const write = existing
+    ? { update: { name, fields: fsFields(data) }, updateMask: { fieldPaths: Object.keys(data) }, currentDocument: { updateTime: existing.updateTime } }
+    : { update: { name, fields: fsFields(data) }, currentDocument: { exists: false } };
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [write] }) });
+  return json({ ok: true, uid: student.uid, message: "Cuenta registrada correctamente." }, existing ? 200 : 201);
+}
 async function createCode(request, env, actor) {
   requireJson(request);
   const body = await readJson(request);
@@ -370,6 +393,7 @@ export default {
           response = json({ ok: false, error: "No se pudieron consultar las cuentas de estudiantes en Firestore." }, 503);
         }
       }
+      else if (url.pathname === "/users/register" && request.method === "POST") response = await registerStudent(request, env, await authenticate(request, env, false));
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/codes" && request.method === "GET") { await authenticate(request, env, true); response = await listCodes(env); }
       else if (url.pathname === "/admin/codes/revoke" && request.method === "POST") response = await revokeCode(request, env, await authenticate(request, env, true));
