@@ -512,7 +512,7 @@ function safeContentPath(value) {
   return path;
 }
 function freeContentAllowed(path) {
-  return ["biologia.html","quimica.html","verbal.html","numerica.html"].includes(path) ||
+  return ["index.html","biologia.html","quimica.html","verbal.html","numerica.html"].includes(path) ||
     /^data\/(bio|quimica|verbal|numerica)-examen[1-3]\.html$/.test(path) ||
     ["party/party-timer.js","party/party-resultados.js","party/firebase-config.js","eval/eval-bots.js"].includes(path);
 }
@@ -575,11 +575,11 @@ async function startContentSession(request, env) {
   const ticket = await verifyContent(env,url.searchParams.get("ticket"));
   const path = safeContentPath(ticket.path);
   await resolveContentAccess(env,ticket.uid,ticket.role,ticket.deviceId,path);
-  const session = await signContent(env,{uid:ticket.uid,role:ticket.role,deviceId:ticket.deviceId,exp:Math.floor(Date.now()/1000)+900});
+  const session = await signContent(env,{uid:ticket.uid,role:ticket.role,deviceId:ticket.deviceId,exp:Math.floor(Date.now()/1000)+14400});
   const target = new URL("/content/examenes/"+path.split("/").map(encodeURIComponent).join("/"),url.origin);
   return new Response(null,{status:302,headers:{
     "location":target.toString(),
-    "set-cookie":"mg_content="+encodeURIComponent(session)+"; HttpOnly; Secure; SameSite=Lax; Path=/content; Max-Age=900",
+    "set-cookie":"mg_content="+encodeURIComponent(session)+"; HttpOnly; Secure; SameSite=Lax; Path=/content; Max-Age=14400",
     "cache-control":"no-store"
   }});
 }
