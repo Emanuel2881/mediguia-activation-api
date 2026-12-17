@@ -702,6 +702,11 @@ async function verifyContent(env, token) {
   return p;
 }
 async function resolveContentAccess(env, uid, role, deviceId, path) {
+  if (role === "GUEST") {
+    if (!String(uid || "").startsWith("guest:") || !validDeviceId(deviceId)) throw httpError("La sesión de invitado no es válida.",401);
+    if (!freeContentAllowed(path)) throw httpError("Este contenido requiere una cuenta con membresía PLATINO o VIP.",403);
+    return "FREE";
+  }
   let user = {}, membership = {};
   try { user = fromFsFields((await fsGet(env,"users",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
   try { membership = fromFsFields((await fsGet(env,"memberships",uid)).fields || {}); } catch(e) { if(e.status !== 404) throw e; }
@@ -727,6 +732,37 @@ function contentMime(path) {
   const ext = path.split(".").pop().toLowerCase();
   return ({html:"text/html; charset=utf-8",js:"text/javascript; charset=utf-8",mjs:"text/javascript; charset=utf-8",css:"text/css; charset=utf-8",json:"application/json; charset=utf-8",svg:"image/svg+xml",png:"image/png",jpg:"image/jpeg",jpeg:"image/jpeg",webp:"image/webp",woff:"font/woff",woff2:"font/woff2"})[ext] || "application/octet-stream";
 }
+
+async function createGuestSession(request, env) {
+  requireJson(request);
+  const body = await readJson(request);
+  const deviceId = String(body.deviceId || "");
+  if (!validDeviceId(deviceId)) throw httpError("No se pudo verificar este dispositivo.", 400);
+  const guestId = crypto.randomUUID();
+  const token = await signContent(env, {
+    uid: "guest:" + guestId, role: "GUEST", guestId, deviceId,
+    exp: Math.floor(Date.now()/1000) + 12 * 60 * 60
+  });
+  return json({ok:true, token, plan:"FREE", expiresIn:12*60*60});
+}
+async function createGuestContentTicket(request, env) {
+  requireJson(request);
+  const body = await readJson(request);
+  const authorization = request.headers.get("authorization") || "";
+  if (!authorization.startsWith("Bearer ")) throw httpError("Inicia como invitado para continuar.",401);
+  const guest = await verifyContent(env, authorization.slice(7));
+  if (guest.role !== "GUEST" || !guest.guestId) throw httpError("La sesión de invitado no es válida.",401);
+  const deviceId = String(body.deviceId || "");
+  const path = safeContentPath(body.path || "biologia.html");
+  if (!validDeviceId(deviceId) || guest.deviceId !== deviceId) throw httpError("La sesión de invitado pertenece a otro dispositivo.",403);
+  if (!freeContentAllowed(path)) throw httpError("Este contenido requiere una cuenta con membresía PLATINO o VIP.",403);
+  const ticket = await signContent(env,{
+    uid:guest.uid, role:"GUEST", guestId:guest.guestId, deviceId, path,
+    exp:Math.floor(Date.now()/1000)+60
+  });
+  return json({ok:true,url:new URL("/content-start?ticket="+encodeURIComponent(ticket),request.url).toString(),plan:"FREE"});
+}
+
 async function createContentTicket(request, env, student) {
   requireJson(request);
   const body = await readJson(request);
@@ -840,6 +876,8 @@ export default {
         }
       }
       else if (url.pathname === "/admin/migrate-exams" && request.method === "POST") { await authenticate(request, env, true); response = await migrateExamsBatch(request, env); }
+      else if (url.pathname === "/guest/session" && request.method === "POST") response = await createGuestSession(request, env);
+      else if (url.pathname === "/guest/content-ticket" && request.method === "POST") response = await createGuestContentTicket(request, env);
       else if (url.pathname === "/content-ticket" && request.method === "POST") response = await createContentTicket(request, env, await authenticate(request, env, false));
       else if (url.pathname === "/content-start" && request.method === "GET") response = await startContentSession(request, env);
       else if (url.pathname.startsWith("/content/examenes/") && request.method === "GET") response = await serveProtectedContent(request, env);
