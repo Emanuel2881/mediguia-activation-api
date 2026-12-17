@@ -605,7 +605,7 @@ async function migrateExamsBatch(request, env) {
   const url=new URL(request.url);
   const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset") || 0)));
   const treeResponse=await fetch("https://api.github.com/repos/Emanuel2881/Ex-menes-virtuales/git/trees/main?recursive=1",{headers:{"accept":"application/vnd.github+json","user-agent":"MediGuia-R2-migration"}});
-  if(!treeResponse.ok) throw httpError("No se pudo consultar el repositorio de exámenes.",502);
+  if(!treeResponse.ok) { const detail=(await treeResponse.text()).slice(0,240); throw httpError("GitHub respondió HTTP "+treeResponse.status+" al consultar el repositorio: "+detail,502); }
   const tree=await treeResponse.json();
   if(tree.truncated) throw httpError("El inventario del repositorio está incompleto; se canceló la migración.",502);
   const files=(tree.tree || []).filter(x=>x.type==="blob" && !x.path.startsWith("respaldo/"));
