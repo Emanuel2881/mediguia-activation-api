@@ -166,7 +166,7 @@ async function authenticate(request, env, adminOnly = false) {
 async function registerStudent(request, env, student) {
   requireJson(request);
   const body = await readJson(request);
-  const displayName = String(body.displayName || "").trim().replace(/\\s+/g, " ").slice(0, 120);
+  const displayName = String(body.displayName || "").trim().replace(/\s+/g, " ").slice(0, 120);
   if (displayName.length < 2) return json({ error: "Escribe tu nombre para completar el registro." }, 400);
   const now = new Date().toISOString();
   const name = docPath(env, "users", student.uid);
