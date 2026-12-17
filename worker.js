@@ -600,6 +600,10 @@ async function serveProtectedContent(request, env) {
   if(path.endsWith(".html")) headers.set("content-security-policy","frame-ancestors 'self'");
   return new Response(object.body,{status:200,headers});
 }
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
 async function migrateExamsBatch(request, env) {
   if(!env.EXAMS_BUCKET) throw httpError("El bucket R2 no está vinculado al Worker.",503);
   const url=new URL(request.url);
@@ -607,17 +611,30 @@ async function migrateExamsBatch(request, env) {
   const files=["Hard/factor-n-hard.html","Hard/numerica-hard-1.html","Hard/numerica-hard-10.html","Hard/numerica-hard-11.html","Hard/numerica-hard-12.html","Hard/numerica-hard-13.html","Hard/numerica-hard-14.html","Hard/numerica-hard-15.html","Hard/numerica-hard-16.html","Hard/numerica-hard-17.html","Hard/numerica-hard-2.html","Hard/numerica-hard-3.html","Hard/numerica-hard-4.html","Hard/numerica-hard-5.html","Hard/numerica-hard-6.html","Hard/numerica-hard-7.html","Hard/numerica-hard-8.html","Hard/numerica-hard-9.html","README.md","Simulador de habilidades.html","Simulador/Multiplayer.html","Simulador/Numerica.html","Simulador/Resultados.html","Simulador/Verbal.html","Simulador/firebase.js","Simulador/multiplayer.js","Simulador/resultados.js","Simulador/sala.js","banco/mate.json","biologia.html","data/bio-examen1.html","data/bio-examen10.html","data/bio-examen2.html","data/bio-examen3.html","data/bio-examen4.html","data/bio-examen5.html","data/bio-examen6.html","data/bio-examen7.html","data/bio-examen8.html","data/bio-examen9.html","data/clase-nomenclatura.html","data/estequiometria.html","data/nomenclatura.html","data/numerica-examen1.html","data/numerica-examen10.html","data/numerica-examen11.html","data/numerica-examen12.html","data/numerica-examen13.html","data/numerica-examen14.html","data/numerica-examen15.html","data/numerica-examen16.html","data/numerica-examen17.html","data/numerica-examen2.html","data/numerica-examen3.html","data/numerica-examen4.html","data/numerica-examen5.html","data/numerica-examen6.html","data/numerica-examen7.html","data/numerica-examen8.html","data/numerica-examen9.html","data/numerica-factorN.html","data/quimica-examen1.html","data/quimica-examen2.html","data/quimica-examen3.html","data/quimica-examen4.html","data/quimica-examen5.html","data/quimica-examen6.html","data/quimica-examen7.html","data/quimica-examen8.html","data/quimica-examen9.html","data/resultadosall.html","data/resultadosall.js","data/verbal-examen1.html","data/verbal-examen10.html","data/verbal-examen11.html","data/verbal-examen12.html","data/verbal-examen13.html","data/verbal-examen14.html","data/verbal-examen15.html","data/verbal-examen16.html","data/verbal-examen2.html","data/verbal-examen3.html","data/verbal-examen4.html","data/verbal-examen5.html","data/verbal-examen6.html","data/verbal-examen7.html","data/verbal-examen8.html","data/verbal-examen9.html","eval/eval-bots.js","eval/mate-eval-1.html","eval/mate-eval-10.html","eval/mate-eval-2.html","eval/mate-eval-3.html","eval/mate-eval-4.html","eval/mate-eval-5.html","eval/mate-eval-6.html","eval/mate-eval-7.html","eval/mate-eval-8.html","eval/mate-eval-9.html","eval/resultados.html","eval/resultados.js","eval/verbal-eval-1.html","eval/verbal-eval-10.html","eval/verbal-eval-11.html","eval/verbal-eval-12.html","eval/verbal-eval-13.html","eval/verbal-eval-14.html","eval/verbal-eval-15.html","eval/verbal-eval-16.html","eval/verbal-eval-2.html","eval/verbal-eval-3.html","eval/verbal-eval-4.html","eval/verbal-eval-5.html","eval/verbal-eval-6.html","eval/verbal-eval-7.html","eval/verbal-eval-8.html","eval/verbal-eval-9.html","index.html","matematicas.html","party/firebase-config.js","party/party-resultados.js","party/party-timer.js","party/party.html","quimica.html","test_conexion.txt","verbal.html"].map(path=>({path}));
   if(files.length!==126) throw httpError("El inventario cambió: se esperaban 126 archivos. No se modificó el repositorio.",409);
   const batch=files.slice(offset,offset+10);
-  let copied=0;
+  let copied=0, skipped=0;
+  const changedFiles=[];
   for(const file of batch) {
     const raw=await fetch("https://raw.githubusercontent.com/Emanuel2881/Ex-menes-virtuales/main/"+file.path.split("/").map(encodeURIComponent).join("/"));
     if(!raw.ok) throw httpError("No se pudo descargar "+file.path+" desde GitHub.",502);
-    const bytes=await raw.arrayBuffer(), type=contentMime(file.path);
-    await env.EXAMS_BUCKET.put("examenes/"+file.path,bytes,{httpMetadata:{contentType:type,cacheControl:"private, no-store"},customMetadata:{source:"Emanuel2881/Ex-menes-virtuales",sourcePath:file.path}});
-    await env.EXAMS_BUCKET.put("respaldo/examenes/"+file.path,bytes,{httpMetadata:{contentType:type,cacheControl:"private, no-store"},customMetadata:{source:"Emanuel2881/Ex-menes-virtuales",sourcePath:file.path,backup:"true"}});
+    const bytes=await raw.arrayBuffer();
+    const sourceHash=await sha256Hex(bytes);
+    const production=await env.EXAMS_BUCKET.get("examenes/"+file.path);
+    const backup=await env.EXAMS_BUCKET.get("respaldo/examenes/"+file.path);
+    const productionHash=production?await sha256Hex(await production.arrayBuffer()):null;
+    const backupHash=backup?await sha256Hex(await backup.arrayBuffer()):null;
+    if(productionHash===sourceHash && backupHash===sourceHash) {
+      skipped++;
+      continue;
+    }
+    const type=contentMime(file.path);
+    const metadata={httpMetadata:{contentType:type,cacheControl:"private, no-store"},customMetadata:{source:"Emanuel2881/Ex-menes-virtuales",sourcePath:file.path,sha256:sourceHash}};
+    await env.EXAMS_BUCKET.put("examenes/"+file.path,bytes,metadata);
+    await env.EXAMS_BUCKET.put("respaldo/examenes/"+file.path,bytes,{...metadata,customMetadata:{...metadata.customMetadata,backup:"true"}});
     copied++;
+    changedFiles.push(file.path);
   }
-  const next=offset+copied;
-  return json({ok:true,copied,total:files.length,nextOffset:next<files.length?next:null,message:next<files.length?"Lote guardado. Continúa con el siguiente offset.":"Migración y respaldo completados."});
+  const next=offset+batch.length;
+  return json({ok:true,copied,skipped,total:files.length,checked:batch.length,changedFiles,nextOffset:next<files.length?next:null,message:next<files.length?"Lote revisado. Continúa con el siguiente offset.":"Revisión y sincronización completadas."});
 }
 
 function corsHeaders(request, env) {
