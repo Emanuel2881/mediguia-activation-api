@@ -858,7 +858,6 @@ async function migrateExamsBatch(request, env) {
 
 
 const WHATSAPP_PRIMARY = "50242402915";
-const WHATSAPP_SECONDARY = "50236121526";
 async function getWhatsAppSettings(env) {
   try {
     const doc = await fsGet(env, "siteSettings", "whatsapp");
@@ -875,7 +874,7 @@ async function publicWhatsAppOptions(env) {
     ok: true,
     options: [
       { id: "primary", label: "WhatsApp 1", phone: WHATSAPP_PRIMARY },
-      ...(settings.secondaryEnabled ? [{ id: "secondary", label: "WhatsApp 2", phone: WHATSAPP_SECONDARY }] : [])
+      ...(settings.secondaryEnabled && env.WHATSAPP_SECONDARY ? [{ id: "secondary", label: "WhatsApp 2", phone: String(env.WHATSAPP_SECONDARY).replace(/\D/g, "") }] : [])
     ]
   });
 }
@@ -886,7 +885,8 @@ async function adminGetWhatsAppSettings(env, actor) {
     ok: true,
     secondaryEnabled: settings.secondaryEnabled,
     primaryPhone: WHATSAPP_PRIMARY,
-    secondaryPhone: WHATSAPP_SECONDARY
+    secondaryPhone: env.WHATSAPP_SECONDARY ? String(env.WHATSAPP_SECONDARY).replace(/\D/g, "") : "",
+    secondaryConfigured: Boolean(env.WHATSAPP_SECONDARY)
   });
 }
 async function adminSetWhatsAppSettings(request, env, actor) {
@@ -894,6 +894,7 @@ async function adminSetWhatsAppSettings(request, env, actor) {
   requireJson(request);
   const body = await readJson(request);
   if (typeof body.secondaryEnabled !== "boolean") throw httpError("La configuración de WhatsApp no es válida.", 400);
+  if (body.secondaryEnabled && !env.WHATSAPP_SECONDARY) throw httpError("Primero configura el secreto WHATSAPP_SECONDARY en Cloudflare Workers.", 503);
   const now = new Date().toISOString();
   const name = docName(env, "siteSettings", "whatsapp");
   let existing = null;
