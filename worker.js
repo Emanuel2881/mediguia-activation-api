@@ -215,6 +215,11 @@ async function acceptCoOwnerInvitation(request, env, actor) {
   if (invitationData.status !== "ACTIVE") throw httpError("Esta invitación ya fue utilizada o revocada.", 409);
   if (!invitationData.expiresAt || new Date(invitationData.expiresAt) <= new Date()) throw httpError("La invitación venció. Solicita un enlace nuevo.", 410);
   const userDoc = await fsGet(env, "users", actor.uid).catch(error => { if (error.status === 404) return null; throw error; });
+  if (userDoc) {
+    const existingUser = fromFsFields(userDoc.fields || {});
+    if (String(existingUser.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("La cuenta no está activa y no puede recibir permisos administrativos.", 403);
+  }
+  if (invitationData.role !== "CO-OWNER") throw httpError("El enlace no corresponde a una invitación CO-OWNER.", 400);
   const previousClaims = await getAuthCustomClaims(env, actor.uid);
   const nextClaims = { ...previousClaims, role: "CO-OWNER" };
   await setAuthCustomClaims(env, actor.uid, nextClaims);
