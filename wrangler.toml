@@ -6,3 +6,7 @@ compatibility_date = "2026-12-16"
 FIREBASE_PROJECT_ID = "mediguia-access"
 SITE_ORIGIN = "https://docmichi2026.github.io"
 ADMIN_ORIGIN = "https://docmichi2026.github.io"
+
+[[r2_buckets]]
+binding = "EXAMS_BUCKET"
+bucket_name = "mediguia-exams-private"
