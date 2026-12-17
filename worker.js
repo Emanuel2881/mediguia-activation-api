@@ -943,7 +943,7 @@ export default {
         ownerOnly(actor);
         response = await adminSetWhatsAppSettings(request, env, actor);
       }
-      if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
+      else if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
       else if (url.pathname === "/health/firebase" && request.method === "GET") {
         await authenticate(request, env, true);
         try { response = await checkFirebaseConnection(env); }
