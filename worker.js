@@ -250,7 +250,19 @@ async function resetStudentDevice(request, env, actor) {
   return json({ ok: true, message: "La autorización del dispositivo fue restablecida. El siguiente inicio de sesión autorizará el nuevo dispositivo." });
 }
 
-async function getMyAccount(env, student) {
+async function assertAuthorizedDevice(env, student, deviceId) {
+  if (["OWNER", "CO-OWNER"].includes(student.role)) return;
+  if (!validDeviceId(String(deviceId || ""))) throw httpError("No se pudo verificar este dispositivo. Inicia sesión desde tu dispositivo autorizado.", 403);
+  let userData = {};
+  try { userData = fromFsFields((await fsGet(env, "users", student.uid)).fields || {}); }
+  catch (error) { if (error.status === 404) throw httpError("La cuenta todavía no tiene un dispositivo autorizado.", 403); throw error; }
+  if (!userData.authorizedDeviceId || userData.authorizedDeviceId !== deviceId) {
+    throw httpError("Este dispositivo no está autorizado para esta cuenta.", 403);
+  }
+}
+
+async function getMyAccount(env, student, deviceId) {
+  await assertAuthorizedDevice(env, student, deviceId);
   let userData = {};
   let membershipData = {};
   try { userData = fromFsFields((await fsGet(env, "users", student.uid)).fields || {}); }
@@ -384,6 +396,7 @@ async function revokeCode(request, env, actor) {
 async function redeemCode(request, env, student) {
   requireJson(request);
   const body = await readJson(request);
+  await assertAuthorizedDevice(env, student, body.deviceId);
   const code = cleanCode(body.code);
   if (!/^MG-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]$/.test(code)) return json({ error: "Revisa el formato del código." }, 400);
   const id = await hashCode(code);
@@ -514,7 +527,7 @@ export default {
         }
       }
       else if (url.pathname === "/users/register" && request.method === "POST") response = await registerStudent(request, env, await authenticate(request, env, false));
-      else if (url.pathname === "/me" && request.method === "GET") response = await getMyAccount(env, await authenticate(request, env, false));
+      else if (url.pathname === "/me" && request.method === "GET") response = await getMyAccount(env, await authenticate(request, env, false), request.headers.get("x-mediguia-device"));
       else if (url.pathname === "/admin/codes" && request.method === "POST") response = await createCode(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/codes" && request.method === "GET") { await authenticate(request, env, true); response = await listCodes(env); }
       else if (url.pathname === "/admin/codes/revoke" && request.method === "POST") response = await revokeCode(request, env, await authenticate(request, env, true));
