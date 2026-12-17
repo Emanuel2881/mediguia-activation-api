@@ -856,6 +856,68 @@ async function migrateExamsBatch(request, env) {
   return json({ok:true,copied,skipped,total:files.length,checked:batch.length,changedFiles,nextOffset:next<files.length?next:null,message:next<files.length?"Lote revisado. Continúa con el siguiente offset.":"Revisión y sincronización completadas."});
 }
 
+
+const WHATSAPP_PRIMARY = "50242402915";
+const WHATSAPP_SECONDARY = "50236121526";
+async function getWhatsAppSettings(env) {
+  try {
+    const doc = await fsGet(env, "siteSettings", "whatsapp");
+    const data = fromFsFields(doc.fields || {});
+    return { secondaryEnabled: data.secondaryEnabled === true };
+  } catch (error) {
+    if (error.status === 404) return { secondaryEnabled: false };
+    throw error;
+  }
+}
+async function publicWhatsAppOptions(env) {
+  const settings = await getWhatsAppSettings(env);
+  return json({
+    ok: true,
+    options: [
+      { id: "primary", label: "WhatsApp 1", phone: WHATSAPP_PRIMARY },
+      ...(settings.secondaryEnabled ? [{ id: "secondary", label: "WhatsApp 2", phone: WHATSAPP_SECONDARY }] : [])
+    ]
+  });
+}
+async function adminGetWhatsAppSettings(env, actor) {
+  ownerOnly(actor);
+  const settings = await getWhatsAppSettings(env);
+  return json({
+    ok: true,
+    secondaryEnabled: settings.secondaryEnabled,
+    primaryPhone: WHATSAPP_PRIMARY,
+    secondaryPhone: WHATSAPP_SECONDARY
+  });
+}
+async function adminSetWhatsAppSettings(request, env, actor) {
+  ownerOnly(actor);
+  requireJson(request);
+  const body = await readJson(request);
+  if (typeof body.secondaryEnabled !== "boolean") throw httpError("La configuración de WhatsApp no es válida.", 400);
+  const now = new Date().toISOString();
+  const name = docName(env, "siteSettings", "whatsapp");
+  let existing = null;
+  try { existing = await fsGet(env, "siteSettings", "whatsapp"); }
+  catch (error) { if (error.status !== 404) throw error; }
+  const fields = {
+    secondaryEnabled: body.secondaryEnabled,
+    updatedAt: { __timestamp: now },
+    updatedByUid: actor.uid,
+    updatedByEmail: actor.email || ""
+  };
+  const write = existing
+    ? { update: { name, fields: fsFields(fields) }, updateMask: { fieldPaths: Object.keys(fields) }, currentDocument: { updateTime: existing.updateTime } }
+    : { update: { name, fields: fsFields(fields) }, currentDocument: { exists: false } };
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, {
+    method: "POST",
+    body: JSON.stringify({ writes: [
+      write,
+      auditWriteOperation(env, actor, "WHATSAPP_SECONDARY_VISIBILITY_CHANGED", { secondaryEnabled: body.secondaryEnabled }, now)
+    ] })
+  });
+  return json({ ok: true, secondaryEnabled: body.secondaryEnabled });
+}
+
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = [env.SITE_ORIGIN, env.ADMIN_ORIGIN].filter(Boolean);
@@ -869,6 +931,18 @@ export default {
     const url = new URL(request.url);
     try {
       let response;
+
+      if (url.pathname === "/whatsapp-options" && request.method === "GET") response = await publicWhatsAppOptions(env);
+      else if (url.pathname === "/admin/whatsapp-settings" && request.method === "GET") {
+        const actor = await authenticate(request, env, true);
+        ownerOnly(actor);
+        response = await adminGetWhatsAppSettings(env, actor);
+      }
+      else if (url.pathname === "/admin/whatsapp-settings" && request.method === "POST") {
+        const actor = await authenticate(request, env, true);
+        ownerOnly(actor);
+        response = await adminSetWhatsAppSettings(request, env, actor);
+      }
       if (url.pathname === "/health" && request.method === "GET") response = json({ ok: true, service: "MediGuia activation API" });
       else if (url.pathname === "/health/firebase" && request.method === "GET") {
         await authenticate(request, env, true);
