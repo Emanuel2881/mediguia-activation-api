@@ -76,12 +76,12 @@ function docName(env, collection, id) {
 function docPath(env, collection, id) {
   return `https://firestore.googleapis.com/v1/${docName(env, collection, id)}`;
 }
-async function accessToken(env) {
+async function accessToken(env, scope = "https://www.googleapis.com/auth/datastore") {
   const account = JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON || "{}");
   if (!account.client_email || !account.private_key) throw new Error("Falta configurar la cuenta de servicio.");
   const now = Math.floor(Date.now() / 1000);
   const header = b64urlText(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const claim = b64urlText(JSON.stringify({ iss: account.client_email, scope: "https://www.googleapis.com/auth/datastore", aud: GOOGLE_TOKEN_URL, iat: now, exp: now + 3600 }));
+  const claim = b64urlText(JSON.stringify({ iss: account.client_email, scope, aud: GOOGLE_TOKEN_URL, iat: now, exp: now + 3600 }));
   const unsigned = header + "." + claim;
   const pem = account.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g, "");
   const der = Uint8Array.from(atob(pem), c => c.charCodeAt(0));
@@ -116,6 +116,158 @@ async function fsGet(env, collection, id, transaction) {
     return Array.isArray(result) ? result[0] : result;
   }
   return fsRequest(env, url);
+}
+
+async function authAdminRequest(env, method, body) {
+  const token = await accessToken(env, "https://www.googleapis.com/auth/identitytoolkit");
+  const response = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/${method}`, {
+    method: "POST",
+    headers: { authorization: "Bearer " + token, "content-type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const error = new Error(result.error?.message || "No se pudieron actualizar los permisos de Firebase Authentication.");
+    error.status = response.status;
+    throw error;
+  }
+  return result;
+}
+async function getAuthCustomClaims(env, uid) {
+  const result = await authAdminRequest(env, "accounts:lookup", { localIds: [uid] });
+  const raw = result.users?.[0]?.customAttributes || "{}";
+  try { return JSON.parse(raw); } catch { throw new Error("Los permisos actuales de la cuenta no tienen un formato válido."); }
+}
+async function setAuthCustomClaims(env, uid, customClaims) {
+  return authAdminRequest(env, "accounts:update", { localId: uid, customAttributes: JSON.stringify(customClaims || {}) });
+}
+function ownerOnly(actor) {
+  if (actor.role !== "OWNER") throw httpError("Solo OWNER puede administrar invitaciones y co-propietarios.", 403);
+}
+async function sha256TextHex(value) {
+  const digest = await crypto.subtle.digest("SHA-256", encoder.encode(String(value)));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+}
+async function createCoOwnerInvitation(env, actor) {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = b64urlBytes(bytes);
+  const id = await sha256TextHex(token);
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const data = {
+    status: "ACTIVE", role: "CO-OWNER",
+    createdByUid: actor.uid, createdByEmail: actor.email || "",
+    createdAt: { __timestamp: now.toISOString() },
+    expiresAt: { __timestamp: expiresAt.toISOString() }
+  };
+  const writes = [
+    { update: { name: docName(env, "coOwnerInvitations", id), fields: fsFields(data) }, currentDocument: { exists: false } },
+    auditWriteOperation(env, actor, "COOWNER_INVITATION_CREATED", { invitationId: id, expiresAt: expiresAt.toISOString() }, now.toISOString())
+  ];
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+  const link = new URL("/mediguia/invitacion.html", env.SITE_ORIGIN || "https://docmichi2026.github.io");
+  link.searchParams.set("token", token);
+  return json({ ok: true, id, link: link.toString(), expiresAt: expiresAt.toISOString() }, 201);
+}
+async function listCoOwners(env) {
+  const base = `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:runQuery`;
+  const queryCollection = async collectionId => {
+    const rows = await fsRequest(env, base, { method: "POST", body: JSON.stringify({ structuredQuery: { from: [{ collectionId }], limit: 500 } }) });
+    return (rows || []).filter(row => row.document).map(row => ({ id: row.document.name.split("/").pop(), data: fromFsFields(row.document.fields || {}) }));
+  };
+  const [users, invitations] = await Promise.all([queryCollection("users"), queryCollection("coOwnerInvitations")]);
+  return json({
+    ok: true,
+    coOwners: users.filter(x => x.data.adminRole === "CO-OWNER").map(x => ({
+      uid: x.id, email: x.data.email || "", name: x.data.displayName || x.data.name || "",
+      grantedAt: x.data.adminRoleGrantedAt || null
+    })),
+    invitations: invitations.map(x => ({
+      id: x.id, status: x.data.status, createdAt: x.data.createdAt || null,
+      expiresAt: x.data.expiresAt || null, createdByEmail: x.data.createdByEmail || "",
+      redeemedByEmail: x.data.redeemedByEmail || ""
+    })).sort((a,b) => String(b.createdAt || "").localeCompare(String(a.createdAt || "")))
+  });
+}
+async function revokeCoOwnerInvitation(env, actor, id) {
+  if (!/^[a-f0-9]{64}$/.test(String(id || ""))) throw httpError("La invitación no es válida.", 400);
+  const doc = await fsGet(env, "coOwnerInvitations", id);
+  const data = fromFsFields(doc.fields || {});
+  if (data.status !== "ACTIVE") throw httpError("La invitación ya no está activa.", 409);
+  const now = new Date().toISOString();
+  const writes = [
+    { update: { name: doc.name, fields: fsFields({ status: "REVOKED", revokedAt: { __timestamp: now }, revokedByUid: actor.uid }) }, updateMask: { fieldPaths: ["status","revokedAt","revokedByUid"] }, currentDocument: { updateTime: doc.updateTime } },
+    auditWriteOperation(env, actor, "COOWNER_INVITATION_REVOKED", { invitationId: id }, now)
+  ];
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+  return json({ ok: true });
+}
+async function acceptCoOwnerInvitation(request, env, actor) {
+  requireJson(request);
+  const body = await readJson(request);
+  const token = String(body.token || "");
+  if (!/^[A-Za-z0-9_-]{40,60}$/.test(token)) throw httpError("El enlace de invitación no es válido.", 400);
+  if (!actor.emailVerified) throw httpError("Primero debes verificar tu correo electrónico y volver a iniciar sesión.", 403);
+  if (actor.role === "OWNER" || actor.role === "CO-OWNER") throw httpError("Esta cuenta ya tiene permisos administrativos.", 409);
+  const id = await sha256TextHex(token);
+  const invitation = await fsGet(env, "coOwnerInvitations", id);
+  const invitationData = fromFsFields(invitation.fields || {});
+  if (invitationData.status !== "ACTIVE") throw httpError("Esta invitación ya fue utilizada o revocada.", 409);
+  if (!invitationData.expiresAt || new Date(invitationData.expiresAt) <= new Date()) throw httpError("La invitación venció. Solicita un enlace nuevo.", 410);
+  const userDoc = await fsGet(env, "users", actor.uid).catch(error => { if (error.status === 404) return null; throw error; });
+  const previousClaims = await getAuthCustomClaims(env, actor.uid);
+  const nextClaims = { ...previousClaims, role: "CO-OWNER" };
+  await setAuthCustomClaims(env, actor.uid, nextClaims);
+  const now = new Date().toISOString();
+  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "" };
+  if (userDoc) {
+    const writes = [
+      { update: { name: userDoc.name, fields: fsFields(userFields) }, updateMask: { fieldPaths: Object.keys(userFields) }, currentDocument: { updateTime: userDoc.updateTime } },
+      { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
+      auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
+    ];
+    try {
+      await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+    } catch (error) {
+      await setAuthCustomClaims(env, actor.uid, previousClaims).catch(() => {});
+      throw error;
+    }
+  } else {
+    const writes = [
+      { update: { name: docName(env, "users", actor.uid), fields: fsFields({ ...userFields, accountStatus: "ACTIVE", displayName: actor.email || "Co-owner" }) }, currentDocument: { exists: false } },
+      { update: { name: invitation.name, fields: fsFields({ status: "REDEEMED", redeemedByUid: actor.uid, redeemedByEmail: actor.email || "", redeemedAt: { __timestamp: now } }) }, updateMask: { fieldPaths: ["status","redeemedByUid","redeemedByEmail","redeemedAt"] }, currentDocument: { updateTime: invitation.updateTime } },
+      auditWriteOperation(env, actor, "COOWNER_INVITATION_ACCEPTED", { invitationId: id }, now)
+    ];
+    try {
+      await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+    } catch (error) {
+      await setAuthCustomClaims(env, actor.uid, previousClaims).catch(() => {});
+      throw error;
+    }
+  }
+  return json({ ok: true, role: "CO-OWNER", message: "Invitación aceptada. Cierra sesión e inicia sesión nuevamente para actualizar tus permisos." });
+}
+async function revokeCoOwner(env, actor, uid) {
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(String(uid || ""))) throw httpError("La cuenta indicada no es válida.", 400);
+  const userDoc = await fsGet(env, "users", uid);
+  const userData = fromFsFields(userDoc.fields || {});
+  if (userData.adminRole !== "CO-OWNER") throw httpError("La cuenta no figura como CO-OWNER activo.", 409);
+  const previousClaims = await getAuthCustomClaims(env, uid);
+  const nextClaims = { ...previousClaims };
+  delete nextClaims.role;
+  await setAuthCustomClaims(env, uid, nextClaims);
+  const now = new Date().toISOString();
+  const writes = [
+    { update: { name: userDoc.name, fields: fsFields({ adminRole: "REVOKED", adminRoleRevokedAt: { __timestamp: now }, adminRoleRevokedByUid: actor.uid }) }, updateMask: { fieldPaths: ["adminRole","adminRoleRevokedAt","adminRoleRevokedByUid"] }, currentDocument: { updateTime: userDoc.updateTime } },
+    auditWriteOperation(env, actor, "COOWNER_REVOKED", { uid, email: userData.email || "" }, now)
+  ];
+  try {
+    await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+  } catch (error) {
+    await setAuthCustomClaims(env, uid, previousClaims).catch(() => {});
+    throw error;
+  }
+  return json({ ok: true });
 }
 function auditWriteOperation(env, actor, action, details = {}, createdAt = new Date().toISOString()) {
   const id = crypto.randomUUID();
@@ -157,8 +309,8 @@ async function authenticate(request, env, adminOnly = false) {
   const header = request.headers.get("authorization") || "";
   if (!header.startsWith("Bearer ")) throw new Error("Inicia sesión para continuar.");
   const claims = await verifyFirebaseToken(header.slice(7), env.FIREBASE_PROJECT_ID);
-  const actor = { uid: claims.sub, email: claims.email || "", role: claims.role || "" };
-  if (adminOnly && !["OWNER", "CO-OWNER"].includes(actor.role)) {
+  const actor = { uid: claims.sub, email: claims.email || "", emailVerified: claims.email_verified === true, role: claims.role || "" };
+  if (actor.role === "CO-OWNER") {\n    let userData = {};\n    try { userData = fromFsFields((await fsGet(env, "users", actor.uid)).fields || {}); } catch (error) { if (error.status !== 404) throw error; }\n    if (userData.adminRole !== "CO-OWNER" || String(userData.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("Los permisos de CO-OWNER ya no están activos.", 403);\n  }\n  if (adminOnly && !["OWNER", "CO-OWNER"].includes(actor.role)) {
     const e = new Error("No tienes permisos para esta acción."); e.status = 403; throw e;
   }
   return actor;
@@ -659,6 +811,11 @@ export default {
           response = json({ ok: false, error: "No se pudo verificar la conexión con Firestore." }, 503);
         }
       }
+      else if (url.pathname === "/coowners/accept" && request.method === "POST") response = await acceptCoOwnerInvitation(request, env, await authenticate(request, env, false));
+      else if (url.pathname === "/admin/coowners" && request.method === "GET") { const actor = await authenticate(request, env, true); ownerOnly(actor); response = await listCoOwners(env); }
+      else if (url.pathname === "/admin/coowners/invitations" && request.method === "POST") { const actor = await authenticate(request, env, true); ownerOnly(actor); response = await createCoOwnerInvitation(env, actor); }
+      else if (url.pathname === "/admin/coowners/invitations/revoke" && request.method === "POST") { const actor = await authenticate(request, env, true); ownerOnly(actor); const body = await readJson(request); response = await revokeCoOwnerInvitation(env, actor, body.id); }
+      else if (url.pathname === "/admin/coowners/revoke" && request.method === "POST") { const actor = await authenticate(request, env, true); ownerOnly(actor); const body = await readJson(request); response = await revokeCoOwner(env, actor, body.uid); }
       else if (url.pathname === "/admin/diagnostics/firestore" && request.method === "POST") {
         await authenticate(request, env, true);
         try { response = await checkFirestoreReadWrite(env); }
