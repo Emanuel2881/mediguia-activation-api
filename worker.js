@@ -489,7 +489,7 @@ async function checkFirestoreReadWrite(env) {
 function corsHeaders(request, env) {
   const origin = request.headers.get("origin") || "";
   const allowed = [env.SITE_ORIGIN, env.ADMIN_ORIGIN].filter(Boolean);
-  if (allowed.includes(origin)) return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "Authorization,Content-Type", "vary": "Origin" };
+  if (allowed.includes(origin)) return { "access-control-allow-origin": origin, "access-control-allow-methods": "GET,POST,OPTIONS", "access-control-allow-headers": "Authorization,Content-Type,X-MediGuia-Device", "vary": "Origin" };
   return {};
 }
 export default {
