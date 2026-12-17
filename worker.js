@@ -219,7 +219,7 @@ async function acceptCoOwnerInvitation(request, env, actor) {
   const nextClaims = { ...previousClaims, role: "CO-OWNER" };
   await setAuthCustomClaims(env, actor.uid, nextClaims);
   const now = new Date().toISOString();
-  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "" };
+  const displayName = String(body.displayName || actor.displayName || (actor.email || "").split("@")[0] || "Co-owner").trim().replace(/\\s+/g, " ").slice(0, 120);\n  const userFields = { adminRole: "CO-OWNER", adminRoleGrantedAt: { __timestamp: now }, email: actor.email || "", displayName };
   if (userDoc) {
     const writes = [
       { update: { name: userDoc.name, fields: fsFields(userFields) }, updateMask: { fieldPaths: Object.keys(userFields) }, currentDocument: { updateTime: userDoc.updateTime } },
@@ -309,7 +309,7 @@ async function authenticate(request, env, adminOnly = false) {
   const header = request.headers.get("authorization") || "";
   if (!header.startsWith("Bearer ")) throw new Error("Inicia sesión para continuar.");
   const claims = await verifyFirebaseToken(header.slice(7), env.FIREBASE_PROJECT_ID);
-  const actor = { uid: claims.sub, email: claims.email || "", emailVerified: claims.email_verified === true, role: claims.role || "" };
+  const actor = { uid: claims.sub, email: claims.email || "", displayName: claims.name || "", emailVerified: claims.email_verified === true, role: claims.role || "" };
   if (actor.role === "CO-OWNER") {
     let userData = {};
     try { userData = fromFsFields((await fsGet(env, "users", actor.uid)).fields || {}); }
