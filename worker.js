@@ -262,21 +262,40 @@ async function assertAuthorizedDevice(env, student, deviceId) {
 }
 
 async function getMyAccount(env, student, deviceId) {
-  await assertAuthorizedDevice(env, student, deviceId);
   let userData = {};
   let membershipData = {};
   try { userData = fromFsFields((await fsGet(env, "users", student.uid)).fields || {}); }
   catch (error) { if (error.status !== 404) throw error; }
   try { membershipData = fromFsFields((await fsGet(env, "memberships", student.uid)).fields || {}); }
   catch (error) { if (error.status !== 404) throw error; }
+
+  const adminAccount = ["OWNER", "CO-OWNER"].includes(student.role);
+  const authorized = adminAccount || (validDeviceId(String(deviceId || "")) &&
+    !!userData.authorizedDeviceId && userData.authorizedDeviceId === deviceId);
+  const deviceStatus = adminAccount ? "AUTHORIZED" : (authorized ? "AUTHORIZED" :
+    (userData.deviceChangeRequest?.status === "PENDING" &&
+     userData.deviceChangeRequest?.deviceId === deviceId ? "PENDING" : "UNAUTHORIZED"));
+
+  const membershipPlan = String(membershipData.plan || "FREE").toUpperCase();
+  const storedStatus = String(membershipData.status || "INACTIVE").toUpperCase();
+  const expiresAt = membershipData.expiresAt || null;
+  const expiryDate = expiresAt ? new Date(expiresAt) : null;
+  const expired = membershipPlan !== "VIP" && expiryDate && Number.isFinite(expiryDate.getTime()) && expiryDate <= new Date();
+  const membershipStatus = storedStatus === "ACTIVE" && !expired ? "ACTIVE" : (expired ? "EXPIRED" : storedStatus);
+  const membershipValid = membershipStatus === "ACTIVE" && ["PREMIUM", "VIP"].includes(membershipPlan);
+  const effectivePlan = authorized && membershipValid ? membershipPlan : "FREE";
+
   return json({
     ok: true,
     accountStatus: String(userData.accountStatus || "ACTIVE"),
+    deviceStatus,
     membership: {
-      plan: String(membershipData.plan || "FREE"),
-      status: String(membershipData.status || "INACTIVE"),
-      expiresAt: membershipData.expiresAt || null
-    }
+      plan: membershipPlan,
+      status: membershipStatus,
+      expiresAt
+    },
+    membershipPlan,
+    effectivePlan
   });
 }
 
