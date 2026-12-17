@@ -169,7 +169,7 @@ async function registerStudent(request, env, student) {
   const displayName = String(body.displayName || "").trim().replace(/\s+/g, " ").slice(0, 120);
   if (displayName.length < 2) return json({ error: "Escribe tu nombre para completar el registro." }, 400);
   const now = new Date().toISOString();
-  const name = docPath(env, "users", student.uid);
+  const name = docName(env, "users", student.uid);
   let existing = null;
   try {
     existing = await fsGet(env, "users", student.uid);
