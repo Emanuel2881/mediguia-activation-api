@@ -654,7 +654,7 @@ export default {
           response = json({ ok: false, error: "La prueba de lectura y escritura de Firestore falló." }, 503);
         }
       }
-      else if (url.pathname === "/admin/migrate-exams" && request.method === "POST") response = await migrateExamsBatch(request, env);
+      else if (url.pathname === "/admin/migrate-exams" && request.method === "POST") { await authenticate(request, env, true); response = await migrateExamsBatch(request, env); }
       else if (url.pathname === "/content-ticket" && request.method === "POST") response = await createContentTicket(request, env, await authenticate(request, env, false));
       else if (url.pathname === "/content-start" && request.method === "GET") response = await startContentSession(request, env);
       else if (url.pathname.startsWith("/content/examenes/") && request.method === "GET") response = await serveProtectedContent(request, env);
