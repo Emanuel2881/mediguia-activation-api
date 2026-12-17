@@ -310,7 +310,15 @@ async function authenticate(request, env, adminOnly = false) {
   if (!header.startsWith("Bearer ")) throw new Error("Inicia sesión para continuar.");
   const claims = await verifyFirebaseToken(header.slice(7), env.FIREBASE_PROJECT_ID);
   const actor = { uid: claims.sub, email: claims.email || "", emailVerified: claims.email_verified === true, role: claims.role || "" };
-  if (actor.role === "CO-OWNER") {\n    let userData = {};\n    try { userData = fromFsFields((await fsGet(env, "users", actor.uid)).fields || {}); } catch (error) { if (error.status !== 404) throw error; }\n    if (userData.adminRole !== "CO-OWNER" || String(userData.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") throw httpError("Los permisos de CO-OWNER ya no están activos.", 403);\n  }\n  if (adminOnly && !["OWNER", "CO-OWNER"].includes(actor.role)) {
+  if (actor.role === "CO-OWNER") {
+    let userData = {};
+    try { userData = fromFsFields((await fsGet(env, "users", actor.uid)).fields || {}); }
+    catch (error) { if (error.status !== 404) throw error; }
+    if (userData.adminRole !== "CO-OWNER" || String(userData.accountStatus || "ACTIVE").toUpperCase() !== "ACTIVE") {
+      throw httpError("Los permisos de CO-OWNER ya no están activos.", 403);
+    }
+  }
+  if (adminOnly && !["OWNER", "CO-OWNER"].includes(actor.role)) {
     const e = new Error("No tienes permisos para esta acción."); e.status = 403; throw e;
   }
   return actor;
