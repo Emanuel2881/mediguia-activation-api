@@ -192,7 +192,8 @@ async function registerStudent(request, env, student) {
       deviceStatus = "PENDING";
       deviceChangeRequest = { deviceId, requestedAt: now, status: "PENDING" };
     } else {
-      deviceChangeRequest = null;
+      // Mantener cualquier solicitud pendiente hasta que administración la resuelva.
+      deviceChangeRequest = current.deviceChangeRequest || null;
     }
   }
 
