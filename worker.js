@@ -163,7 +163,92 @@ async function authenticate(request, env, adminOnly = false) {
   }
   return actor;
 }
+function validDeviceId(value) {
+  return typeof value === "string" && /^[A-Za-z0-9_-]{20,120}$/.test(value);
+}
 async function registerStudent(request, env, student) {
+  requireJson(request);
+  const body = await readJson(request);
+  const displayName = String(body.displayName || "").trim().replace(/\\s+/g, " ").slice(0, 120);
+  const deviceId = String(body.deviceId || "");
+  if (displayName.length < 2) return json({ error: "Escribe tu nombre para completar el registro." }, 400);
+  if (!validDeviceId(deviceId)) return json({ error: "No se pudo identificar este dispositivo. Recarga la página e inténtalo nuevamente." }, 400);
+  const now = new Date().toISOString();
+  const name = docName(env, "users", student.uid);
+  let existing = null;
+  try { existing = await fsGet(env, "users", student.uid); }
+  catch (error) { if (error.status !== 404) throw error; }
+  const current = existing ? fromFsFields(existing.fields) : {};
+  const adminAccount = ["OWNER", "CO-OWNER"].includes(student.role);
+  let deviceStatus = "AUTHORIZED";
+  let authorizedDeviceId = current.authorizedDeviceId || "";
+  let deviceChangeRequest = current.deviceChangeRequest || null;
+
+  if (!adminAccount) {
+    if (!authorizedDeviceId) {
+      authorizedDeviceId = deviceId;
+      deviceChangeRequest = null;
+    } else if (authorizedDeviceId !== deviceId) {
+      deviceStatus = "PENDING";
+      deviceChangeRequest = { deviceId, requestedAt: now, status: "PENDING" };
+    } else {
+      deviceChangeRequest = null;
+    }
+  }
+
+  const data = existing
+    ? { ...current, displayName, email: student.email || current.email || "", updatedAt: { __timestamp: now }, authorizedDeviceId: adminAccount ? (current.authorizedDeviceId || null) : authorizedDeviceId, deviceChangeRequest }
+    : { displayName, email: student.email || "", accountStatus: "ACTIVE", registeredAt: { __timestamp: now }, updatedAt: { __timestamp: now }, authorizedDeviceId: adminAccount ? null : authorizedDeviceId, deviceChangeRequest: null };
+  const write = existing
+    ? { update: { name, fields: fsFields(data) }, updateMask: { fieldPaths: Object.keys(data) }, currentDocument: { updateTime: existing.updateTime } }
+    : { update: { name, fields: fsFields(data) }, currentDocument: { exists: false } };
+  const writes = [write];
+  if (!adminAccount && deviceStatus === "PENDING" && current.authorizedDeviceId !== deviceId) {
+    writes.push(auditWriteOperation(env, student, "DEVICE_CHANGE_REQUESTED", { targetUid: student.uid, deviceId }, now));
+  } else if (!adminAccount && !current.authorizedDeviceId) {
+    writes.push(auditWriteOperation(env, student, "DEVICE_FIRST_AUTHORIZED", { deviceId }, now));
+  }
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes }) });
+  if (deviceStatus === "PENDING") return json({ ok: false, deviceStatus, error: "Este dispositivo está pendiente de autorización. Puedes seguir usando tu dispositivo previamente autorizado." }, 403);
+  return json({ ok: true, uid: student.uid, deviceStatus, message: "Cuenta y dispositivo verificados correctamente." }, existing ? 200 : 201);
+}
+
+async function approveDeviceChange(request, env, actor) {
+  requireJson(request);
+  const body = await readJson(request);
+  const uid = String(body.uid || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw httpError("Cuenta de estudiante no válida.", 400);
+  if (uid === actor.uid) throw httpError("No puedes modificar tu propio dispositivo desde esta función.", 403);
+  const userDoc = await fsGet(env, "users", uid);
+  const data = fromFsFields(userDoc.fields || {});
+  const requestData = data.deviceChangeRequest || {};
+  if (requestData.status !== "PENDING" || !validDeviceId(requestData.deviceId)) throw httpError("Esta cuenta no tiene una solicitud de cambio pendiente.", 409);
+  const now = new Date().toISOString();
+  const next = { ...data, authorizedDeviceId: requestData.deviceId, deviceChangeRequest: null, deviceUpdatedAt: { __timestamp: now }, updatedAt: { __timestamp: now } };
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [
+    { update: { name: userDoc.name, fields: fsFields(next) }, updateMask: { fieldPaths: Object.keys(next) }, currentDocument: { updateTime: userDoc.updateTime } },
+    auditWriteOperation(env, actor, "DEVICE_CHANGE_APPROVED", { targetUid: uid, targetEmail: String(data.email || "") }, now)
+  ] }) });
+  return json({ ok: true, message: "El nuevo dispositivo quedó autorizado." });
+}
+
+async function resetStudentDevice(request, env, actor) {
+  requireJson(request);
+  const body = await readJson(request);
+  const uid = String(body.uid || "");
+  if (!/^[A-Za-z0-9_-]{1,128}$/.test(uid)) throw httpError("Cuenta de estudiante no válida.", 400);
+  if (uid === actor.uid) throw httpError("No puedes restablecer tu propio dispositivo desde esta función.", 403);
+  const userDoc = await fsGet(env, "users", uid);
+  const data = fromFsFields(userDoc.fields || {});
+  const now = new Date().toISOString();
+  const next = { ...data, authorizedDeviceId: null, deviceChangeRequest: null, deviceUpdatedAt: { __timestamp: now }, updatedAt: { __timestamp: now } };
+  await fsRequest(env, `https://firestore.googleapis.com/v1/projects/${env.FIREBASE_PROJECT_ID}/databases/(default)/documents:commit`, { method: "POST", body: JSON.stringify({ writes: [
+    { update: { name: userDoc.name, fields: fsFields(next) }, updateMask: { fieldPaths: Object.keys(next) }, currentDocument: { updateTime: userDoc.updateTime } },
+    auditWriteOperation(env, actor, "DEVICE_AUTHORIZATION_RESET", { targetUid: uid, targetEmail: String(data.email || "") }, now)
+  ] }) });
+  return json({ ok: true, message: "La autorización del dispositivo fue restablecida. El siguiente inicio de sesión autorizará el nuevo dispositivo." });
+}
+
   requireJson(request);
   const body = await readJson(request);
   const displayName = String(body.displayName || "").trim().replace(/\s+/g, " ").slice(0, 120);
@@ -251,7 +336,9 @@ async function listStudents(env, actor) {
       accountStatus: String(data.accountStatus || "ACTIVE").slice(0, 40),
       plan: String(membership.plan || "FREE").slice(0, 20),
       membershipStatus: String(membership.status || "—").slice(0, 40),
-      expiresAt: membership.expiresAt || null
+      expiresAt: membership.expiresAt || null,
+      deviceStatus: data.deviceChangeRequest?.status === "PENDING" ? "PENDING" : (data.authorizedDeviceId ? "AUTHORIZED" : "NOT_REGISTERED"),
+      deviceChangeRequestedAt: data.deviceChangeRequest?.requestedAt || null
     };
   }).sort((a, b) => (a.name || a.email || a.uid).localeCompare(b.name || b.email || b.uid, "es"));
   const now = new Date().toISOString();
@@ -439,6 +526,8 @@ export default {
         }
       }
       else if (url.pathname === "/admin/memberships/set-free" && request.method === "POST") response = await setStudentFree(request, env, await authenticate(request, env, true));
+      else if (url.pathname === "/admin/devices/approve" && request.method === "POST") response = await approveDeviceChange(request, env, await authenticate(request, env, true));
+      else if (url.pathname === "/admin/devices/reset" && request.method === "POST") response = await resetStudentDevice(request, env, await authenticate(request, env, true));
       else if (url.pathname === "/admin/students" && request.method === "GET") {
         const actor = await authenticate(request, env, true);
         try { response = await listStudents(env, actor); }
